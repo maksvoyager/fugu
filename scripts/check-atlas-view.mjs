@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { WORLDS } from '../src/worlds.js';
 
 // Тестируем реальный renderAtlas без Phaser/браузера и без записей в localStorage.
 const source = await readFile(new URL('../src/game.js', import.meta.url), 'utf8');
@@ -26,9 +27,9 @@ class Node {
 }
 const document = { createElement(tag) { created++; return new Node(tag); } };
 const character = (level) => ({ level, texturePath: `./assets/level${level}.png`, name: `name${level}`, description: 'description' });
-const worlds = Object.fromEntries(['fugu', 'jellyfish'].map((id) => [id,
+const worlds = Object.fromEntries(Object.keys(WORLDS).map((id) => [id,
   { id, characters: Array.from({ length: 9 }, (_, index) => character(index + 1)), lockedTexturePath: './assets/locked.png' }]));
-const collection = { fugu: new Set([0]), jellyfish: new Set([0]) };
+const collection = Object.fromEntries(Object.keys(worlds).map((id) => [id, new Set([0])]));
 const ui = { atlasGrid: new Node(), atlasWorldTabs: new Node() };
 const cache = new Map();
 const factory = new Function('ui', 'document', 'WORLDS', 'readCollectionLevels', 'worldName',
@@ -55,11 +56,19 @@ locale = 'de'; scene.renderAtlas();
 assert.equal(created, initialCreated);
 assert.deepEqual(cache.get('fugu').rows.map((row) => row.image.writes), [1, 2, 1, 1, 1, 1, 1, 1, 1]);
 for (let count = 0; count < 20; count++) {
-  scene.atlasWorldId = 'jellyfish'; scene.renderAtlas();
+  for (const id of Object.keys(worlds)) {
+    scene.atlasWorldId = id; scene.renderAtlas();
+  }
   scene.atlasWorldId = 'fugu'; scene.renderAtlas();
 }
-assert.equal(cache.size, 2);
+assert.equal(cache.size, Object.keys(worlds).length);
 assert.equal(cache.get('jellyfish').rows.length, 9);
 assert.deepEqual(ui.atlasGrid.children, firstCards);
+scene.atlasWorldId = 'turtle'; scene.renderAtlas();
+assert.equal(ui.atlasGrid.children.length, 9);
+assert.equal(ui.atlasWorldTabs.children.length, 3);
+collection.turtle.add(2); scene.renderAtlas();
+assert.equal(collection.fugu.has(2), false, 'Unlocks remain separate between worlds.');
+assert.deepEqual(cache.get('turtle').rows.map((row) => row.image.writes), [1, 1, 2, 1, 1, 1, 1, 1, 1]);
 assert.equal(listeners, 0);
 console.log('[Atlas] 20 repeat renders/world switches: stable DOM, no listener creation, only changed unlock image, no src reset on locale change.');

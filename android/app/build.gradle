@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+// Upload key и пароли находятся вне репозитория; путь можно переопределить для CI.
+def uploadPropertiesFile = new File(System.getenv('BLOOP_SIGNING_PROPERTIES')
+    ?: new File(System.getProperty('user.home'), '.bloop-signing/signing.properties').path)
+def uploadProperties = new Properties()
+if (uploadPropertiesFile.isFile()) {
+    uploadPropertiesFile.withReader('UTF-8') { uploadProperties.load(it) }
+    ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each { name ->
+        if (!uploadProperties.getProperty(name)) throw new GradleException("Missing upload signing property: ${name}")
+    }
+    if (!new File(uploadProperties.getProperty('storeFile')).isFile()) {
+        throw new GradleException('Upload keystore file not found.')
+    }
+} else if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
+    throw new GradleException('Release requires an upload key. Run node scripts/create-upload-key.mjs first.')
+}
+
 android {
     namespace = "com.voyager.bloop"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +23,11 @@ android {
         applicationId "com.voyager.bloop"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 4
+        versionName "1.0.1"
+        // Release сохраняет прежние названия; отдельная USB-копия включается только флагом.
+        manifestPlaceholders = [bloopAppLabel: '@string/app_name',
+                                bloopActivityLabel: '@string/title_activity_main']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +35,28 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (uploadPropertiesFile.isFile()) {
+            upload {
+                storeFile file(uploadProperties.getProperty('storeFile'))
+                storePassword uploadProperties.getProperty('storePassword')
+                keyAlias uploadProperties.getProperty('keyAlias')
+                keyPassword uploadProperties.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            // Не заменяет Google Play-версию и не получает доступ к её сохранениям.
+            if (project.findProperty('bloopTestCopy') == 'true') {
+                applicationIdSuffix '.test'
+                versionNameSuffix '-test'
+                manifestPlaceholders = [bloopAppLabel: 'BLOOP Test',
+                                        bloopActivityLabel: 'BLOOP Test']
+            }
+        }
         release {
+            if (uploadPropertiesFile.isFile()) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

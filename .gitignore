@@ -10,6 +10,9 @@ android/**/build/
 android/.idea/
 android/captures/
 *.iml
+*.apk
+*.aab
+hs_err_pid*.log
 
 # Ключи подписи и секреты никогда не входят в репозиторий.
 *.jks

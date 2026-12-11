@@ -36,8 +36,9 @@ assert.deepEqual(permissions, ['android.permission.INTERNET']);
 // Проверка всех текущих персонажей и фонов: Android использует те же относительные пути.
 for (const world of Object.values(WORLDS)) {
   const paths = [
-    world.lockedTexturePath, world.backgrounds.seabedPath, world.backgrounds.surfacePath,
+    world.lockedTexturePath, world.backgrounds.seabedPath,
     ...world.characters.map((character) => character.texturePath),
+    ...world.characters.flatMap((character) => character.winkTexturePath ? [character.winkTexturePath] : []),
     ...world.backgroundEvents.map((event) => event.texturePath),
   ];
   for (const path of paths) {

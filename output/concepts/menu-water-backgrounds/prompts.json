@@ -1,0 +1,19 @@
+{
+  "mode": "built-in image_gen",
+  "input": "D:/Temp/codex-clipboard-7b0514f7-741b-48a4-98cd-9b84916e123f.png",
+  "instruction": "Edit only the common water background. Preserve all menu UI, logo, cards, characters and text. Polished soft 3D cartoon underwater art; subdued edge detail and clean center.",
+  "variants": [
+    {
+      "name": "01-sunlit-lagoon",
+      "details": "SUNLIT LAGOON: luminous aqua and clear ocean blue, natural soft water caustics below a gently rippling surface visible at the very top, broad diffused sun shafts with no hard striped triangles. Sparse tiny bubbles near outer edges. Bottom 12 percent has a distant soft pale sand seabed with just a few rounded blue rocks at corners. Welcoming daylight, uncluttered open blue water center. General ocean, no world-specific motifs."
+    },
+    {
+      "name": "02-deep-ocean",
+      "details": "DEEP OPEN OCEAN: elegant medium blue at top fading to deep marine blue at bottom, luminous soft cyan light entering from the water surface overhead, believable volumetric underwater depth and tiny sparse suspended particles at edges. Very distant subtle rock silhouettes along bottom corners, center clean open water. Rich calm blue, not black, not purple, no jellyfish or fantasy glowing flora. UI stands out crisply."
+    },
+    {
+      "name": "03-turquoise-grotto",
+      "details": "TURQUOISE UNDERWATER GROTTO: softly sculpted rounded blue-teal rock silhouettes framing only the far left and right edges, distant sunlit aqua opening overhead, subtle realistic caustics along edges, deep clear teal open water center. Minimal sea grass at very bottom corners, low contrast blue sand shelf at bottom, softly atmospheric depth. Neutral ocean environment equally appropriate for fugu, jellyfish and turtles; no giant cave border or busy coral."
+    }
+  ]
+}

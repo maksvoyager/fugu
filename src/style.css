@@ -1,4 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap');
+/* Локальный Nunito: общий шрифт без запросов к Google Fonts. */
+@font-face {
+  font-family: 'Nunito';
+  src: url('../assets/fonts/nunito/Nunito-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+}
 
 :root {
   /* ---------- Верхняя панель ---------- */
@@ -60,6 +67,10 @@
   --sound-toggle-icon-size: 22px;
   --sound-toggle-off-opacity: .76;
   --settings-row-gap: 12px;
+  --privacy-panel-width: 760px;
+  --privacy-panel-height: 82dvh;
+  --privacy-close-size: 48px;
+  --privacy-text-size: 15px;
 
   /* ---------- CSS-анимации и эффекты ---------- */
   --button-transition-duration: .16s;
@@ -148,6 +159,9 @@ button { font: inherit; }
 
 /* Safari учитывает touch-action всех предков: разрешаем pan только открытому Атласу. */
 .game-wrap.is-atlas-open { touch-action: pan-y; }
+/* Декорации за паузой тоже неподвижны: не заставляют compositor обновлять стекло. */
+.is-game-paused .water-rays,
+.is-game-paused .ambient-bubbles i { animation-play-state: paused; }
 /* За полноэкранным атласом не композируем скрытые HUD/меню и движущиеся декорации. */
 .is-atlas-open .main-menu,
 .is-atlas-open .hud,
@@ -163,6 +177,26 @@ button { font: inherit; }
 }
 .game-wrap.world-jellyfish .water-rays { opacity: .28; filter: hue-rotate(42deg); }
 .game-wrap.world-jellyfish .ambient-bubbles { opacity: .55; }
+
+.game-wrap.world-turtle {
+  background:
+    radial-gradient(ellipse at 45% 0, rgba(255, 242, 207, .7), transparent 40%),
+    linear-gradient(180deg, #6fdacb 0%, #269fa8 38%, #13778a 72%, #0c586e 100%);
+}
+.game-wrap.world-turtle .water-rays { opacity: .46; }
+
+.world-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(160deg, #197b87, #074d6c);
+  color: #fff;
+  font-weight: 900;
+}
+.world-loading[hidden] { display: none; }
 
 #game-container,
 #game-container canvas {
@@ -587,7 +621,7 @@ button { font: inherit; }
 .atlas-card::-webkit-scrollbar { display: none; }
 .atlas-card .modal-kicker { display: block; padding: 0 38px; }
 .atlas-card h2 { margin: 3px 0 12px; font-size: clamp(21px, 7vw, 30px); }
-.atlas-world-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 0 0 10px; }
+.atlas-world-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 7px; margin: 0 0 10px; }
 .atlas-world-tab { padding: 8px 5px; border-radius: 999px; font-size: 10px; font-weight: 900; }
 .atlas-world-tab.is-selected { background: rgba(129,238,255,.42); border-color: rgba(255,255,255,.86); }
 .modal-close-button {
@@ -713,7 +747,7 @@ button { font: inherit; }
   font-weight: 900;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 480px) {
   .worlds-grid { grid-template-columns: 1fr; }
   .world-card { display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; text-align: left; }
   .world-card img { grid-row: 1 / 5; width: 74px; height: 78px; }
@@ -867,6 +901,20 @@ button { font: inherit; }
   --ui-panel-rgb: 61, 91, 184;
 }
 
+.world-turtle {
+  --ui-accent-rgb: 125, 232, 209;
+  --ui-secondary-rgb: 68, 181, 185;
+  --ui-violet-rgb: 255, 171, 148;
+  --ui-panel-rgb: 33, 134, 145;
+}
+.game-wrap.world-turtle {
+  --glass-bg: rgba(170, 239, 223, .15);
+  --glass-bg-strong: rgba(152, 225, 210, .23);
+  --glass-bg-tertiary: rgba(192, 243, 226, .09);
+  --glass-border: rgba(224, 255, 240, .34);
+  --glass-highlight: rgba(255, 244, 224, .44);
+}
+
 .glass {
   position: relative;
   overflow: hidden;
@@ -1012,6 +1060,25 @@ button { font: inherit; }
 .settings-option[aria-pressed='false'] .settings-option-copy,
 .settings-option[aria-pressed='false'] .sound-toggle-icon { opacity: .62; }
 .settings-done-button { width: 100%; margin-top: 14px; }
+.privacy-link-button { min-height: 44px; width: 100%; margin-top: 8px; border: 0; background: transparent; color: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.game-wrap.is-privacy-open { touch-action: pan-y; }
+.privacy-modal { z-index: 120; touch-action: pan-y; }
+.privacy-card { display: flex; flex-direction: column; position: relative; width: min(100%, var(--privacy-panel-width)); height: min(82vh, 820px); height: min(var(--privacy-panel-height), 820px); min-height: 0; }
+/* Политика — обычный scroll-контейнер, без iframe и blur над текстом. */
+.privacy-modal,
+.privacy-card,
+.privacy-header .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.privacy-card { background-color: rgba(var(--ui-panel-rgb), .86); }
+.privacy-header { display: flex; flex: none; align-items: flex-start; gap: 12px; padding-bottom: 16px; z-index: 3; }
+.privacy-header h2 { flex: 1; min-width: 0; margin: 4px 0 0; text-align: left; font-size: clamp(20px, 5vw, 28px); line-height: 1.2; }
+.privacy-header > #privacy-close-button { position: relative; top: auto; right: auto; z-index: 5; flex: 0 0 var(--privacy-close-size); width: var(--privacy-close-size); height: var(--privacy-close-size); min-width: var(--privacy-close-size); min-height: var(--privacy-close-size); margin: 0; touch-action: manipulation; }
+.privacy-content { display: block; flex: 1 1 0%; width: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 18px; border-radius: 12px; background: #f5faff; color: #17334a; font: var(--privacy-text-size)/1.65 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; touch-action: pan-y; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; user-select: text; -webkit-user-select: text; }
+.privacy-content h1 { margin: 0 0 16px; font-size: 22px; line-height: 1.3; }
+.privacy-content h2 { margin: 24px 0 12px; font-size: 18px; line-height: 1.35; letter-spacing: normal; text-shadow: none; }
+.privacy-content p { margin: 0 0 16px; }
+.privacy-content .meta { color: #526c7e; }
+/* Не оставляем transform/opacity compositor-слой над длинным прокручиваемым текстом. */
+.privacy-modal, .privacy-card { animation: none; }
 .language-settings-button { grid-template-columns: 26px minmax(0, 1fr) 24px; }
 .language-chevron { width: 20px; height: 20px; opacity: .72; }
 
@@ -1047,7 +1114,7 @@ button { font: inherit; }
 .world-card h3 { align-self: stretch; margin: 10px 4px 2px; font-size: 16px; }
 .world-card p { min-height: 34px; margin: 0 4px; font-size: 10px; opacity: .68; }
 .world-card-progress { align-self: stretch; margin: 7px 4px 0; font-size: 10px; opacity: .82; }
-.world-card .modal-button { min-height: 40px; margin: 8px 2px 0; padding: 8px; }
+.world-card .modal-button { min-height: 44px; margin: 8px 2px 0; padding: 8px; }
 .world-card.is-selected { border-color: rgba(255,255,255,.5); background-color: rgba(var(--ui-accent-rgb), .19); box-shadow: inset 0 0 24px rgba(var(--ui-accent-rgb), .11), var(--glass-inner-highlight); }
 .world-card-selected-mark { position: absolute; z-index: 3; top: 16px; right: 16px; display: grid; min-width: 26px; height: 26px; padding: 0 9px; place-items: center; border: 1px solid rgba(255,255,255,.56); border-radius: 999px; background: rgba(var(--ui-accent-rgb), .52); box-shadow: 0 4px 12px rgba(0,28,71,.25); font-size: 8px; font-weight: 900; letter-spacing: .06em; }
 .world-card-selected-mark[hidden] { display: none; }
@@ -1069,16 +1136,22 @@ button { font: inherit; }
 .atlas-scroll::-webkit-scrollbar { display: none; }
 .atlas-card > #atlas-close-button { z-index: 5; width: 44px; height: 44px; min-width: 44px; min-height: 44px; touch-action: manipulation; }
 /* Одна стеклянная панель вместо цепочки fullscreen blur → panel blur → control blur. */
-.native-android .main-menu,
-.native-android .atlas-modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.native-android .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .native-android .atlas-card .glass,
+.native-android .pause-card .glass,
 .native-android .settings-card .glass,
 .native-android .worlds-card .glass,
 .native-android .language-card .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Во вложенных окнах не композируем скрытые родительские панели и их blur. */
+.native-android .is-settings-open #pause-modal,
+.native-android .is-settings-open #main-menu,
+.native-android .is-privacy-open #settings-modal,
+.native-android .is-privacy-open #pause-modal,
+.native-android .is-privacy-open #main-menu { visibility: hidden; }
 .native-android .game-wrap.is-main-menu-open .water-rays,
 .native-android .game-wrap.is-main-menu-open .ambient-bubbles i { animation-play-state: paused; }
 .atlas-world-tabs { gap: 8px; }
-.atlas-world-tab { min-height: 38px; padding: 7px 9px; font-size: 10px; }
+.atlas-world-tab { min-height: 44px; padding: 7px 9px; font-size: 10px; }
 .atlas-world-tab.is-selected { border-color: rgba(255,255,255,.5); background-color: rgba(var(--ui-accent-rgb), .28); }
 .atlas-grid { grid-auto-rows: minmax(118px, 1fr); gap: 8px; }
 .atlas-fish-card { min-height: 105px; padding: 8px; gap: 2px; border: 1px solid rgba(220,247,255,.2); border-radius: 20px; background: linear-gradient(180deg, rgba(204,241,255,.1), rgba(var(--ui-secondary-rgb), .07)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 15px rgba(0,25,80,.08); animation: atlas-card-in var(--modal-open-duration) backwards ease; }
@@ -1109,12 +1182,14 @@ button { font: inherit; }
 
 @media (max-width: 360px) {
   .main-menu-card { padding-right: 17px; padding-left: 17px; }
+}
+@media (max-width: 480px) {
   .worlds-grid { grid-template-columns: 1fr; }
   .world-card { display: grid; grid-template-columns: 98px minmax(0, 1fr); column-gap: 9px; }
   .world-card-preview { grid-row: 1 / 6; width: 98px; height: 112px; }
   .world-card-preview img { right: 0; width: 76%; }
   .world-card h3, .world-card p, .world-card-progress, .world-card .modal-button { grid-column: 2; }
-  .world-card-selected-mark { top: 14px; left: 76px; right: auto; }
+  .world-card-selected-mark { top: 6px; left: 6px; right: auto; height: 22px; padding: 0 6px; font-size: 7px; }
 }
 
 /* Длинные немецкие и португальские подписи переносятся локально, без уменьшения всего UI. */
@@ -1137,4 +1212,197 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   .glass-button, .glass-modal, .modal, .atlas-fish-card, .new-record-badge { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+/* Home: a world is the start button. Scenic cards share the game's own art. */
+.main-menu {
+  padding: max(24px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  overflow: auto;
+  background: radial-gradient(ellipse at 42% 0%, rgba(114,244,246,.4), transparent 60%), linear-gradient(180deg, #127fa8 0%, #09678e 50%, #034a72 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.main-menu::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-conic-gradient(from -25deg at 50% -20%, transparent 0deg 12deg, rgba(187,255,255,.06) 13deg 18deg, transparent 19deg 30deg);
+}
+.main-menu-card { position: relative; width: min(100%, 440px); padding: 18px 0 12px; margin: auto; overflow: visible; }
+.main-menu-logo-title { margin: 0 auto 28px; }
+.main-menu-logo { width: min(70vw, 290px); }
+.home-settings { position: absolute; z-index: 4; right: 0; top: -8px; width: 44px; height: 44px; }
+.home-worlds-title { margin: 0 0 18px; font-size: clamp(17px, 4.7vw, 23px); font-weight: 900; color: #efffff; text-shadow: 0 2px 6px #06486a; }
+.home-worlds { display: grid; gap: 16px; }
+.home-world-card {
+  --card-top: #39bfdc; --card-bottom: #0c72ae;
+  position: relative; display: grid; grid-template-columns: 39% minmax(0, 1fr); align-items: center;
+  width: 100%; min-height: 142px; padding: 10px 14px 10px 6px; overflow: hidden;
+  border: 1px solid rgba(198,255,255,.55); border-radius: 25px;
+  color: #fff; font: inherit; text-align: left; cursor: pointer;
+  background: radial-gradient(ellipse at 30% 0%, rgba(197,255,255,.32), transparent 65%), linear-gradient(155deg, var(--card-top), var(--card-bottom));
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.22), 0 8px 18px rgba(0,29,60,.23);
+  -webkit-tap-highlight-color: transparent; transition: border-color .16s, box-shadow .16s;
+}
+.home-world-card::before { content: ''; position: absolute; inset: 0; background: var(--seabed) center bottom / 100% auto no-repeat; opacity: .8; pointer-events: none; }
+.home-world-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 25%, rgba(0,30,61,.19) 62%, rgba(0,24,51,.1)); pointer-events: none; }
+.home-world-card.world-jellyfish { --card-top: #4b4aa2; --card-bottom: #15235d; border-color: rgba(183,175,255,.6); }
+.home-world-card.world-turtle { --card-top: #22b7a4; --card-bottom: #036965; border-color: rgba(168,255,210,.6); }
+.home-world-card:hover, .home-world-card:focus-visible { outline: 3px solid rgba(208,255,250,.9); outline-offset: -3px; }
+.home-world-card:active { box-shadow: inset 0 0 28px rgba(221,255,255,.26); }
+.home-world-portrait { position: relative; z-index: 1; display: block; width: 100%; height: 120px; }
+.home-world-portrait img { width: 100%; height: 100%; object-fit: contain; }
+.home-world-portrait.has-live-preview img { visibility: hidden; }
+.home-world-copy { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-left: 6px; text-shadow: 0 2px 5px rgba(0,29,59,.55); }
+.home-world-copy strong { font-size: clamp(18px, 5vw, 24px); font-weight: 1000; line-height: 1.15; }
+.home-world-progress { padding: 5px 10px; border: 1px solid rgba(217,255,255,.24); border-radius: 20px; background: rgba(0,38,72,.25); font-size: 11px; font-weight: 800; }
+#menu-world-previews { position: absolute; z-index: 2; inset: 0; pointer-events: none; }
+#menu-world-previews canvas { display: block; pointer-events: none; }
+@media (max-height: 730px) {
+  .main-menu-logo { width: min(62vw, 230px); }
+  .main-menu-logo-title { margin-bottom: 18px; }
+  .home-world-card { min-height: 116px; }
+  .home-world-portrait { height: 94px; }
+  .home-worlds { gap: 12px; }
+  .home-worlds-title { margin-bottom: 14px; }
+}
+@media (max-width: 350px) {
+  .home-world-copy strong { font-size: 17px; }
+  .home-world-card { padding-right: 10px; }
+}
+
+.main-menu { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; touch-action: pan-y; }
+.game-wrap.is-main-menu-open { touch-action: pan-y; }
+.main-menu-card, .home-worlds { min-width: 0; }
+#menu-world-previews { overflow: hidden; contain: strict; }
+
+.main-menu-logo { max-width: calc(100% - 56px); }
+
+.home-world-progress { background: rgba(0,38,72,.48); }
+
+/* Approved sunny lagoon menu, with consistent 20px side gutters. */
+.main-menu {
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: #079acb url('../assets/backgrounds/menu-sunlit-lagoon.png') center bottom / cover no-repeat;
+}
+.main-menu::before { display: none; }
+.main-menu-card {
+  display: flex; flex-direction: column; width: 100%; min-height: 100%;
+  padding: 0; margin: 0 auto;
+}
+.main-menu-card > * { flex-shrink: 0; }
+.main-menu-logo-title { margin: 24px auto 24px; }
+.main-menu-logo { width: min(70vw, 290px); max-width: 100%; }
+.home-worlds { margin-bottom: 24px; }
+.home-settings {
+  position: relative; top: auto; right: auto; width: 100%; min-height: 56px;
+  margin-top: auto; border-radius: 20px; font-size: 16px;
+  background-color: rgba(3,76,122,.45);
+}
+.home-world-copy { gap: 7px; }
+.home-world-progress { padding: 4px 9px; font-size: 11px; }
+.home-world-record { font-size: 12px; font-weight: 900; }
+.home-world-new {
+  position: absolute; z-index: 3; right: 12px; top: 8px; padding: 3px 9px;
+  border: 1px solid rgba(255,255,255,.7); border-radius: 20px;
+  background: #fcdf7b; color: #155950; font-size: 10px; font-weight: 1000;
+  line-height: 1.2; text-transform: uppercase; letter-spacing: .04em;
+}
+.home-world-card.world-turtle .home-world-copy { padding-top: 12px; }
+.home-world-card.world-jellyfish .home-world-portrait img { transform: translateY(-30%); }
+.settings-modal { padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.settings-card { width: 100%; padding-left: 20px; padding-right: 20px; margin: auto; }
+@media (max-height: 730px) {
+  .main-menu-logo-title { margin-top: 4px; margin-bottom: 14px; }
+  .main-menu-logo { width: min(60vw, 210px); }
+  .home-worlds { margin-bottom: 18px; }
+  .home-settings { min-height: 48px; }
+  .home-world-copy { gap: 5px; }
+}
+.main-menu { display: block; }
+@media (max-height: 620px) {
+  .home-world-card { min-height: 100px; padding-top: 7px; padding-bottom: 7px; }
+  .home-world-portrait { height: 80px; }
+  .home-world-copy { gap: 4px; }
+  .home-world-copy strong { font-size: 16px; }
+  .home-world-progress { font-size: 10px; padding: 3px 8px; }
+  .home-world-record { font-size: 11px; }
+}
+
+/* Pause: bottom sheet, one primary action and three thumb-sized tiles. */
+.pause-modal {
+  align-items: end; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.pause-dialog-shell {
+  width: 100%; padding: 18px 20px 24px; border-radius: 32px;
+  text-align: center; animation: pause-sheet-in .24s ease-out both;
+}
+.pause-sheet-highlight {
+  display: block; width: 44px; height: 5px; margin: 0 auto 18px;
+  border-radius: 10px; background: rgba(209,255,255,.55);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
+}
+.pause-game-title { margin: 0 0 22px; }
+.pause-menu-logo { width: min(60vw, 230px); max-width: 100%; }
+.pause-card { width: 100%; padding: 0; }
+.pause-continue { width: 100%; min-height: 64px; margin: 0 0 18px; padding: 12px; font-size: clamp(17px, 5vw, 23px); letter-spacing: 0; text-transform: none; }
+.pause-continue .ui-icon { width: 24px; height: 24px; fill: currentColor; stroke: none; }
+.pause-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pause-tile {
+  min-width: 0; min-height: 106px; padding: 14px 5px; border-radius: 22px;
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  font-size: clamp(10px, 2.8vw, 14px); font-weight: 900; line-height: 1.2;
+  letter-spacing: 0; text-transform: none; white-space: normal;
+}
+.pause-tile .ui-icon { width: 30px; height: 30px; flex-shrink: 0; }
+.pause-tile span { max-width: 100%; overflow-wrap: anywhere; }
+@keyframes pause-sheet-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-height: 620px) {
+  .pause-dialog-shell { padding-top: 12px; padding-bottom: 16px; }
+  .pause-sheet-highlight { margin-bottom: 12px; }
+  .pause-menu-logo { width: min(54vw, 190px); }
+  .pause-game-title { margin-bottom: 16px; }
+  .pause-continue { min-height: 56px; margin-bottom: 12px; }
+  .pause-tile { min-height: 92px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .pause-dialog-shell { animation: none; } }
+
+/* World selection reuses the start screen's actual cards and live portraits. */
+.worlds-modal { padding-left: 20px; padding-right: 20px; }
+.worlds-card {
+  width: 100%; padding: 62px 0 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.worlds-card::before { display: none; }
+.worlds-card > .modal-close-button { top: 0; right: 0; }
+.worlds-grid { position: relative; display: block; }
+.worlds-grid .home-worlds { margin-bottom: 0; }
+.home-world-card.world-jellyfish .home-world-portrait img { transform: translateY(-10%); }
+
+.home-world-stats {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
+}
+.home-world-stats .home-world-progress {
+  flex: 0 0 auto; padding-left: 7px; padding-right: 7px;
+  font-size: clamp(9px, 2.4vw, 11px); white-space: nowrap;
+}
+.home-world-stats .home-world-record {
+  flex: 1 1 auto; min-width: 0; font-size: clamp(9px, 2.4vw, 11px); line-height: 1.3;
+}
+
+/* Give the world cards depth while keeping their existing spacing. */
+.worlds-modal { background: rgba(0, 15, 34, .78); }
+.is-worlds-open #pause-modal { visibility: hidden; }
+.worlds-card #worlds-title {
+  margin: 0 0 20px; font-size: clamp(22px, 6vw, 29px); line-height: 1.18;
+  text-shadow: 0 2px 8px rgba(0,10,30,.5);
+}
+.home-world-card {
+  box-shadow: 0 10px 24px rgba(0,12,32,.4), 0 3px 7px rgba(0,12,32,.25), inset 0 2px 0 rgba(245,255,255,.65);
+}
+.home-world-card.world-fugu { border-color: rgba(210,250,255,.84); }
+.home-world-card.world-jellyfish { border-color: rgba(218,215,255,.82); }
+.home-world-card.world-turtle { border-color: rgba(203,255,225,.84); }
+.home-world-card::after {
+  background: linear-gradient(180deg, rgba(240,255,255,.16), transparent 22%), linear-gradient(90deg, transparent 25%, rgba(0,30,61,.19) 62%, rgba(0,24,51,.1));
 }

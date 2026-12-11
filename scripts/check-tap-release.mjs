@@ -38,13 +38,13 @@ const pointer = (x = 80, y = 300, id = 1) => ({
 const tap = scene();
 tap.beginCurrentFruitDrag(pointer());
 tap.releaseCurrentFruit(pointer());
-assert.equal(tap.lastDragX, 200); // Тап не перемещает прицел к пальцу.
+assert.equal(tap.lastDragX, 80); // Запуск на X нажатия, а не на прежнем X прицела.
 tap.releaseCurrentFruit(pointer());
 assert.deepEqual(tap.counts(), { activations: 1, spawnTimers: 1 });
 const drag = scene();
 drag.beginCurrentFruitDrag(pointer());
 drag.releaseCurrentFruit(pointer(110));
-assert.equal(drag.lastDragX, 230);
+assert.equal(drag.lastDragX, 110);
 const multi = scene();
 multi.beginCurrentFruitDrag(pointer());
 multi.releaseCurrentFruit(pointer(80, 300, 2));
@@ -65,4 +65,4 @@ assert.equal(scene().isSafeGameplayPointer(uiTap), false);
 for (const outside of [pointer(-1), pointer(401), pointer(80, 20), pointer(80, 801)]) {
   assert.equal(scene().isSafeGameplayPointer(outside), false);
 }
-console.log('[Controls] Tap preserves X; drag, cancel, multi-touch, UI guards and single release verified.');
+console.log('[Controls] Tap selects launch X; drag, cancel, multi-touch, UI guards and single release verified.');

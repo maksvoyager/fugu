@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_DIR = join(ROOT, 'www');
-const WEB_ENTRIES = ['index.html', 'manifest.webmanifest', 'src', 'assets', 'vendor'];
+const WEB_ENTRIES = ['index.html', 'privacy.html', 'manifest.webmanifest', 'src', 'assets', 'vendor'];
 
 // www — только результат сборки. Игру редактируют в корневых src/assets/index.html.
 // Удаляем исключительно этот заранее определённый каталог внутри проекта.

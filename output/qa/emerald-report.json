@@ -1,0 +1,83 @@
+{
+  "state": {
+    "levels": [
+      {
+        "level": 1,
+        "texture": true,
+        "radius": 25,
+        "idle": true
+      },
+      {
+        "level": 2,
+        "texture": true,
+        "radius": 33,
+        "idle": true
+      },
+      {
+        "level": 3,
+        "texture": true,
+        "radius": 42,
+        "idle": true
+      },
+      {
+        "level": 4,
+        "texture": true,
+        "radius": 53,
+        "idle": true
+      },
+      {
+        "level": 5,
+        "texture": true,
+        "radius": 66,
+        "idle": true
+      },
+      {
+        "level": 6,
+        "texture": true,
+        "radius": 81,
+        "idle": true
+      },
+      {
+        "level": 7,
+        "texture": true,
+        "radius": 98,
+        "idle": true
+      },
+      {
+        "level": 8,
+        "texture": true,
+        "radius": 117,
+        "idle": true
+      },
+      {
+        "level": 9,
+        "texture": true,
+        "radius": 137,
+        "idle": true
+      }
+    ],
+    "afterMerge": {
+      "score": 25,
+      "unlocked": true,
+      "removed": true
+    },
+    "maxMerge": {
+      "score": 6425,
+      "removed": 2,
+      "ended": false
+    }
+  },
+  "saved": {
+    "fugu": "[1,3]",
+    "best": "123",
+    "turtle": "[1,2]"
+  },
+  "errors": [],
+  "failed": [],
+  "checkedWidths": [
+    320,
+    390,
+    430
+  ],
+  "worldSwitches": 6
+}

@@ -13,7 +13,14 @@ if (javaHome && !existsSync(resolve(javaHome, 'bin', process.platform === 'win32
 
 // Windows .bat запускается штатной оболочкой; task ограничен фиксированным списком выше.
 const executable = process.platform === 'win32' ? process.env.ComSpec || 'cmd.exe' : './gradlew';
-const args = process.platform === 'win32' ? ['/d', '/s', '/c', `gradlew.bat ${task}`] : [task];
+// Release собираем последовательно: на этом компьютере JVM исчерпала native memory.
+const gradleArguments = [task, ...(task === 'bundleRelease' ? [
+  '--no-daemon', '--max-workers=1', '--no-parallel',
+  '-Dorg.gradle.jvmargs=-Xms64m -Xmx384m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1',
+] : [])];
+const args = process.platform === 'win32'
+  ? ['/d', '/s', '/c', `gradlew.bat ${gradleArguments.map(arg => `"${arg}"`).join(' ')}`]
+  : gradleArguments;
 const child = spawn(executable, args, {
   cwd: resolve(root, 'android'),
   stdio: 'inherit',

@@ -1,5 +1,12 @@
+import { createMenuWorldPreviews } from './menu-world-previews.js';
 import { STARTING_LEVELS, GAMEPLAY, PROGRESS_UI } from './fruits.js';
-import { initializeNativeApp, hideNativeSplash, disposeNativeApp } from './native-app.js';
+import { initializeNativeApp, hideNativeSplash, disposeNativeApp, isAndroidApp } from './native-app.js';
+import { createPausedRenderer } from './paused-renderer.js';
+import { createPrivacyView } from './privacy-view.js';
+import { createTurtleRig } from './turtle-rig.js';
+import { createJellyfishRig } from './jellyfish-rig.js';
+import { createFuguRig } from './fugu-rig.js';
+import { createWaterSurface } from './water-surface.js';
 import {
   WORLDS,
   LEGACY_COLLECTION_KEY,
@@ -44,6 +51,23 @@ const FISH_ANIMATION = Object.freeze({
 // ---------- Спокойные idle-анимации персонажей ----------
 // Циклы меняют только внутренний visual-контейнер и не затрагивают Matter body.
 const CHARACTER_IDLE_CONFIG = Object.freeze({
+  turtle: Object.freeze({
+    breathScaleXMin: 1.025,
+    breathScaleXMax: 1.035,
+    breathScaleYMin: 0.975,
+    breathScaleYMax: 0.985,
+    breathDurationMin: 1400,
+    breathDurationMax: 1900,
+    breathRestMin: 400,
+    breathRestMax: 800,
+    floatUpOffset: -2,
+    floatDownOffset: 1,
+    floatRotationMin: 0.5,
+    floatRotationMax: 0.8,
+    floatCycleDurationMin: 3800,
+    floatCycleDurationMax: 5200,
+    maxInitialDelay: 1400,
+  }),
   fugu: Object.freeze({
     breathScaleXMin: 1.023,
     breathScaleXMax: 1.027,
@@ -123,6 +147,12 @@ const ATLAS_CONFIG = Object.freeze({
   unlockAutoCloseDelay: 3000,
 });
 
+// Только неподвижное меню Android: игровой FPS и физический timestep не меняются.
+const PAUSED_RENDER_CONFIG = Object.freeze({
+  // Больше максимального fade-in ambient (1800 мс), чтобы не обрывать звук.
+  settleDelay: 2000,
+});
+
 // ---------- Звуки ----------
 const AUDIO = Object.freeze({
   enabled: true,
@@ -187,6 +217,7 @@ const PHYSICS_CONFIG = Object.freeze({
 
 // ---------- Вертикальная линия наведения ----------
 const GUIDE_CONFIG = Object.freeze({
+  enabled: false, // Скрыть прицел визуально, не меняя управление персонажем.
   width: 2,
   color: 0xffffff,
   alpha: 0.22,
@@ -237,10 +268,6 @@ const BACKDROP_CONFIG = Object.freeze({
   seabedOriginX: 0.5,
   seabedOriginY: 1,
   surfaceDepth: 1,
-  surfaceOriginX: 0.5,
-  surfaceOriginY: 0.86,
-  surfaceTopY: 0,
-  surfaceAlpha: 0.82,
   bubbleLineWidth: 2,
   bubbleColor: 0xffffff,
   bubbleAlpha: 0.22,
@@ -434,21 +461,21 @@ rebuildProgressionSlots();
 
 const ui = {
   gameWrap: document.querySelector('#game-wrap'),
+  worldLoading: document.querySelector('#world-loading'),
   score: document.querySelector('#score'),
   hudBestScore: document.querySelector('#hud-best-score'),
   nextFish: document.querySelector('#next-fruit'),
   controlHint: document.querySelector('#control-hint'),
   warning: document.querySelector('#warning'),
   mainMenu: document.querySelector('#main-menu'),
-  mainMenuWorld: document.querySelector('#main-menu-world'),
-  mainMenuProgress: document.querySelector('#main-menu-progress'),
-  playButton: document.querySelector('#play-button'),
-  worldsButton: document.querySelector('#worlds-button'),
   atlasButton: document.querySelector('#atlas-button'),
-  mainSoundToggleButton: document.querySelector('#main-sound-toggle-button'),
   settingsButton: document.querySelector('#settings-button'),
   settingsModal: document.querySelector('#settings-modal'),
   settingsCloseButton: document.querySelector('#settings-close-button'),
+  privacyButton: document.querySelector('#privacy-button'),
+  privacyModal: document.querySelector('#privacy-modal'),
+  privacyCloseButton: document.querySelector('#privacy-close-button'),
+  privacyContent: document.querySelector('#privacy-content'),
   worldsModal: document.querySelector('#worlds-modal'),
   worldsCloseButton: document.querySelector('#worlds-close-button'),
   worldsGrid: document.querySelector('#worlds-grid'),
@@ -516,13 +543,13 @@ const warnedMissingDepthAssets = new Set();
 // Флаг живёт до перезагрузки страницы и не сбрасывается при рестарте Phaser-сцены.
 let hasCompletedFirstDrop = false;
 
-function readBestScore() {
+function readBestScore(worldId = activeWorldId) {
   try {
-    const worldKey = bestScoreStorageKey(activeWorldId);
+    const worldKey = bestScoreStorageKey(worldId);
     const saved = localStorage.getItem(worldKey);
     if (saved !== null) return Number(saved) || 0;
     // Миграция прежнего общего рекорда в мир фугу.
-    const legacy = activeWorldId === 'fugu'
+    const legacy = worldId === 'fugu'
       ? Number(localStorage.getItem(LEGACY_BEST_SCORE_KEY)) || 0
       : 0;
     if (legacy) localStorage.setItem(worldKey, String(legacy));
@@ -616,6 +643,7 @@ class FruitScene extends Phaser.Scene {
     this.pendingMerges = [];
     this.boundBodies = [];
     this.seabed = null;
+    this.waterSurface = null;
     this.shark = null;
     this.sharkTween = null;
     this.sharkCheckTimer = null;
@@ -666,7 +694,7 @@ class FruitScene extends Phaser.Scene {
     this.stoppedBlinkAnimationCount = 0;
     this.stoppedIdleAnimationCount = 0;
     ui.gameWrap.dataset.world = activeWorldId;
-    ui.gameWrap.classList.remove('world-fugu', 'world-jellyfish');
+    ui.gameWrap.classList.remove(...Object.values(WORLDS).map((world) => world.themeClass));
     ui.gameWrap.classList.add(activeWorld.themeClass);
   }
 
@@ -674,20 +702,23 @@ class FruitScene extends Phaser.Scene {
     this.load.off('loaderror', this.handleAssetLoadError);
     this.load.on('loaderror', this.handleAssetLoadError);
 
-    // Все изображения из единой конфигурации загружаются заранее; при ошибке используется fallback-круг.
-    Object.values(WORLDS).forEach((world) => {
-      world.characters.forEach((config) => {
-        this.load.image(config.textureKey, config.texturePath);
-      });
-      this.load.image(world.backgrounds.seabedKey, world.backgrounds.seabedPath);
-      this.load.image(world.backgrounds.surfaceKey, world.backgrounds.surfacePath);
-      world.backgroundEvents.forEach((variant) => {
-        this.load.image(variant.textureKey, variant.texturePath);
-      });
+    // Третий мир не увеличивает стартовую загрузку остальных: загружаем выбранный.
+    // Кэш Phaser сохраняет уже посещённые миры для быстрого возврата.
+    activeWorld.characters.forEach((config) => {
+      this.load.image(config.textureKey, config.texturePath);
+      if (!this.game.renderer.gl && config.winkTextureKey) {
+        this.load.image(config.winkTextureKey, config.winkTexturePath);
+      }
+    });
+    this.load.image(activeWorld.backgrounds.seabedKey, activeWorld.backgrounds.seabedPath);
+    activeWorld.backgroundEvents.forEach((variant) => {
+      this.load.image(variant.textureKey, variant.texturePath);
     });
     this.load.svg(GLOW_SPHERE_TEXTURE_KEY, GLOW_SPHERE_TEXTURE_PATH, { width: 256, height: 256 });
-    this.load.image(FISH_ANIMATION.bodyTextureKey, FISH_ANIMATION.bodyTexturePath);
-    this.load.image(FISH_ANIMATION.eyesClosedTextureKey, FISH_ANIMATION.eyesClosedTexturePath);
+    if (!this.game.renderer.gl && activeWorld.characterType === 'fugu') {
+      this.load.image(FISH_ANIMATION.bodyTextureKey, FISH_ANIMATION.bodyTexturePath);
+      this.load.image(FISH_ANIMATION.eyesClosedTextureKey, FISH_ANIMATION.eyesClosedTexturePath);
+    }
     // Универсальная закрытая рыба загружается один раз и переиспользуется во всех слотах.
     this.load.image(activeWorld.lockedTextureKey, activeWorld.lockedTexturePath);
     Object.values(AUDIO.files).forEach(({ key, path }) => this.load.audio(key, path));
@@ -703,6 +734,7 @@ class FruitScene extends Phaser.Scene {
     this.pendingMerges = [];
     this.boundBodies = [];
     this.seabed = null;
+    this.waterSurface = null;
     this.shark = null;
     this.sharkTween = null;
     this.sharkCheckTimer = null;
@@ -739,7 +771,7 @@ class FruitScene extends Phaser.Scene {
     this.gameOverSoundPlayed = false;
     this.stoppedBlinkAnimationCount = 0;
     ui.gameWrap.dataset.world = activeWorldId;
-    ui.gameWrap.classList.remove('world-fugu', 'world-jellyfish');
+    ui.gameWrap.classList.remove(...Object.values(WORLDS).map((world) => world.themeClass));
     ui.gameWrap.classList.add(activeWorld.themeClass);
 
     this.time.paused = false;
@@ -792,9 +824,12 @@ class FruitScene extends Phaser.Scene {
     window.addEventListener('touchcancel', this.handlePointerCancel, { passive: false });
     window.addEventListener('blur', this.handleWindowBlur);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      pausedRenderer.cancelPending();
       window.cancelAnimationFrame(this.atlasPrepareFrame);
       this.unlockRevealRevision += 1;
       this.disposeWorldCharacterEffectsForShutdown();
+      this.waterSurface?.destroy();
+      this.waterSurface = null;
       this.scale.off('resize', this.handleGameResize, this);
       window.removeEventListener('pointerup', this.handleWindowPointerUp);
       window.removeEventListener('pointercancel', this.handlePointerCancel);
@@ -853,6 +888,8 @@ class FruitScene extends Phaser.Scene {
     }
     // Заставка скрывается после готовности сцены и первого отрисованного кадра.
     this.game.events.once(Phaser.Core.Events.POST_RENDER, () => { void hideNativeSplash(); });
+    ui.worldLoading.hidden = true;
+    ui.gameWrap.removeAttribute('aria-busy');
   }
 
   // ======================== Звуки ========================
@@ -1037,8 +1074,6 @@ class FruitScene extends Phaser.Scene {
     ui.soundToggleButton.setAttribute('aria-pressed', String(isEnabled));
     ui.soundToggleButton.setAttribute('aria-label', t(isEnabled ? 'a11y.soundOff' : 'a11y.soundOn'));
     ui.soundToggleText.textContent = t('settings.sound');
-    ui.mainSoundToggleButton.setAttribute('aria-pressed', String(isEnabled));
-    ui.mainSoundToggleButton.setAttribute('aria-label', t(isEnabled ? 'a11y.soundOff' : 'a11y.soundOn'));
   }
 
   enableSound() {
@@ -1395,6 +1430,10 @@ class FruitScene extends Phaser.Scene {
       if (this.currentFruit?.isHeld) this.positionCurrentFruit(this.lastDragX);
     }
     this.atlasWasRunning = false;
+    if (atlasFromSettings) {
+      atlasFromSettings = false;
+      openSettingsModal();
+    }
   }
 
   openFishDetail(levelIndex) {
@@ -1555,20 +1594,15 @@ class FruitScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
     const graphics = this.add.graphics().setDepth(BACKDROP_CONFIG.backgroundDepth);
 
-    // Изображение поверхности — только декор; физический коллайдер остаётся отдельным и невидимым.
+    // Общие прозрачные отражения принимают цвет мира; физическая поверхность отдельная.
     const { backgrounds } = this.world;
-    if (this.textures.exists(backgrounds.surfaceKey)) {
-      this.textures.get(backgrounds.surfaceKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
-      const waterSurface = this.add
-        .image(GAME_WIDTH / 2, SURFACE_Y, backgrounds.surfaceKey)
-        .setOrigin(BACKDROP_CONFIG.surfaceOriginX, BACKDROP_CONFIG.surfaceOriginY)
-        .setAlpha(BACKDROP_CONFIG.surfaceAlpha)
-        .setDepth(BACKDROP_CONFIG.surfaceDepth);
-      const widthScale = GAME_WIDTH / waterSurface.width;
-      const topCoverageScale = (SURFACE_Y - BACKDROP_CONFIG.surfaceTopY)
-        / (waterSurface.height * BACKDROP_CONFIG.surfaceOriginY);
-      waterSurface.setScale(Math.max(widthScale, topCoverageScale));
-    }
+    this.waterSurface = createWaterSurface(this, {
+      width: GAME_WIDTH,
+      surfaceY: SURFACE_Y,
+      depth: BACKDROP_CONFIG.surfaceDepth,
+      style: this.world.surface,
+      reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+    });
 
     graphics.lineStyle(BACKDROP_CONFIG.bubbleLineWidth, BACKDROP_CONFIG.bubbleColor, BACKDROP_CONFIG.bubbleAlpha);
     BACKDROP_CONFIG.decorativeBubbles.forEach(([bubbleX, bubbleY, bubbleRadius]) => {
@@ -1865,6 +1899,7 @@ class FruitScene extends Phaser.Scene {
   }
 
   handleGameResize() {
+    this.waterSurface?.resize(GAME_WIDTH, SURFACE_Y);
     if (this.seabed?.active) this.seabed.setPosition(GAME_WIDTH / 2, gameHeight);
     if (this.shark?.active) {
       this.shark.setY(gameHeight * this.shark.getData('yPercent'));
@@ -2008,6 +2043,33 @@ class FruitScene extends Phaser.Scene {
     const idleConfig = CHARACTER_IDLE_CONFIG[this.world.characterType];
     if (!idleConfig) return;
 
+    if (fruit.characterRig) {
+      fruit.idleState = { phase: 0, progress: 0 };
+      if (fruit.characterRig.kind === 'jellyfish') {
+        fruit.idleProfile = {
+          glowScale: Phaser.Math.FloatBetween(idleConfig.glowScaleMin, idleConfig.glowScaleMax),
+          glowAlphaMultiplier: Phaser.Math.FloatBetween(idleConfig.glowAlphaMultiplierMin, idleConfig.glowAlphaMultiplierMax),
+        };
+      }
+      fruit.idleTween = this.tweens.add({
+        targets: fruit.idleState,
+        phase: 1,
+        duration: fruit.characterRig.profile.cycleDuration,
+        ease: 'Linear',
+        repeat: -1,
+        onUpdate: () => {
+          const rig = fruit.characterRig;
+          rig.update(rig, fruit.idleState.phase, this.time.now);
+          if (rig.kind === 'jellyfish') {
+            fruit.idleState.progress = rig.pulse;
+            this.applyCharacterIdleState(fruit);
+          }
+        },
+      });
+      this.startCharacterFloatAnimation(fruit, idleConfig, fruit.characterRig.kind !== 'jellyfish');
+      return;
+    }
+
     if (this.world.characterType === 'jellyfish') {
       const pulseScaleX = Phaser.Math.FloatBetween(
         idleConfig.pulseScaleXMin,
@@ -2096,10 +2158,12 @@ class FruitScene extends Phaser.Scene {
   applyCharacterIdleState(fruit) {
     if (fruit.removed || !fruit.idleVisual || !fruit.idleState || !fruit.idleProfile) return;
     const progress = fruit.idleState.progress;
-    fruit.idleVisual.setScale(
-      Phaser.Math.Linear(1, fruit.idleProfile.pulseScaleX, progress),
-      Phaser.Math.Linear(1, fruit.idleProfile.pulseScaleY, progress),
-    );
+    if (!fruit.characterRig) {
+      fruit.idleVisual.setScale(
+        Phaser.Math.Linear(1, fruit.idleProfile.pulseScaleX, progress),
+        Phaser.Math.Linear(1, fruit.idleProfile.pulseScaleY, progress),
+      );
+    }
     if (!fruit.characterGlow) return;
     const glowScale = Phaser.Math.Linear(1, fruit.idleProfile.glowScale, progress);
     fruit.characterGlow.setScale(
@@ -2131,6 +2195,7 @@ class FruitScene extends Phaser.Scene {
     fruit.floatTween?.remove();
     fruit.idleTween = null;
     fruit.floatTween = null;
+    if (fruit.characterRig) fruit.characterRig.mesh.ignoreDirtyCache = false;
     this.resetCharacterIdleVisual(fruit);
     fruit.idleState = null;
     fruit.idleProfile = null;
@@ -2142,7 +2207,8 @@ class FruitScene extends Phaser.Scene {
     const config = FRUITS[level];
 
     // visual и label не участвуют в физике: позже visual можно заменить изображением рыбки.
-    const usesAnimatedLevelOne = config.animation === 'blink-level-1'
+    const usesAnimatedLevelOne = (config.animation === 'blink-level-1'
+      || (!this.game.renderer.gl && config.fallbackAnimation === 'blink-level-1'))
       && level === FISH_ANIMATION.levelIndex
       && this.hasLevelOneAnimationTextures();
     const hasTexture = this.textures.exists(config.textureKey);
@@ -2153,14 +2219,31 @@ class FruitScene extends Phaser.Scene {
     let idleVisual = null;
     let body = null;
     let eyesClosed = null;
+    let characterRig = null;
+    const riggedVisual = !hasTexture ? null
+      : config.animation === 'turtle-swim' ? createTurtleRig(this, x, y, config, FISH_VISUAL_CONFIG.imageDepth)
+      : config.animation === 'jellyfish-swim' ? createJellyfishRig(this, x, y, config, FISH_VISUAL_CONFIG.imageDepth)
+      : config.animation === 'fugu-swim' ? createFuguRig(this, x, y, config, FISH_VISUAL_CONFIG.imageDepth)
+      : null;
 
-    if (usesAnimatedLevelOne) {
+    if (riggedVisual) {
+      ({ visual, idleVisual, body, baseVisualScale, characterRig } = riggedVisual);
+    } else if (usesAnimatedLevelOne) {
       const animatedVisual = this.createLevelOneAnimatedVisual(x, y, config);
       ({ visual, idleVisual, body, eyesClosed, baseVisualScale } = animatedVisual);
     } else if (hasTexture) {
       const image = this.add.image(0, 0, config.textureKey)
         .setOrigin(config.originX, config.originY);
-      idleVisual = this.add.container(0, 0, [image]);
+      const layers = [image];
+      if (!this.game.renderer.gl && config.winkTextureKey && this.textures.exists(config.winkTextureKey)) {
+        // Canvas reuses the original single-eye expression and the existing blink
+        // timer/pause/cleanup path. Normalize size because the PNGs may differ.
+        eyesClosed = this.add.image(0, 0, config.winkTextureKey)
+          .setOrigin(config.originX, config.originY)
+          .setDisplaySize(image.width, image.height).setVisible(false);
+        layers.push(eyesClosed);
+      }
+      idleVisual = this.add.container(0, 0, layers);
       visual = this.add.container(x, y, [idleVisual])
         .setDepth(FISH_VISUAL_CONFIG.imageDepth);
       // Основное тело занимает bodyRatio ширины PNG; хвост остаётся вне коллайдера.
@@ -2216,6 +2299,7 @@ class FruitScene extends Phaser.Scene {
       usesTexture: usesAnimatedLevelOne || hasTexture,
       body,
       eyesClosed,
+      characterRig,
       animationTimers: new Set(),
       characterGlow: null,
       ambientGlow: null,
@@ -2234,7 +2318,7 @@ class FruitScene extends Phaser.Scene {
     };
     this.createWorldCharacterGlow(fruit, config);
     this.startCharacterIdleAnimation(fruit);
-    if (usesAnimatedLevelOne) this.startBlinkAnimation(fruit);
+    if (eyesClosed) this.startBlinkAnimation(fruit);
     if (!isHeld) this.activateFruitPhysics(fruit);
     return fruit;
   }
@@ -2259,9 +2343,11 @@ class FruitScene extends Phaser.Scene {
   }
 
   setWorldCharacterAnimationsPaused(value) {
+    this.waterSurface?.setPaused(value);
     const characters = new Set(this.fruits.values());
     if (this.currentFruit) characters.add(this.currentFruit);
     characters.forEach((fruit) => {
+      if (fruit.characterRig) fruit.characterRig.mesh.ignoreDirtyCache = !value;
       [fruit.idleTween, fruit.floatTween, fruit.glowTween].filter(Boolean).forEach((tween) => {
         if (value) tween.pause();
         else tween.resume();
@@ -2340,14 +2426,13 @@ class FruitScene extends Phaser.Scene {
     if (!this.currentFruit || !this.canDrop || this.gameEnded || this.isPaused) return;
     if (this.controlState !== CONTROL_STATES.WAITING || !this.isSafeGameplayPointer(pointer)) return;
 
-    // Короткий тап в любом месте поля отпускает рыбу на текущем X.
-    // Если палец движется — прежнее горизонтальное перетаскивание, без скачка к месту тапа.
+    // Нажатие выбирает X запуска; удержание позволяет уточнить его перетаскиванием.
     pointer.event?.preventDefault?.();
     this.controlState = CONTROL_STATES.DRAGGING;
     this.activePointerId = pointer.id;
     this.activeNativePointerId = pointer.event?.pointerId ?? null;
-    this.dragOffsetX = this.currentFruit.visual.x - pointer.worldX;
-    this.lastDragX = this.currentFruit.visual.x;
+    this.dragOffsetX = 0;
+    this.positionCurrentFruit(pointer.worldX);
 
     const target = pointer.event?.currentTarget || pointer.event?.target;
     if (target?.setPointerCapture && this.activeNativePointerId !== null) {
@@ -2363,6 +2448,9 @@ class FruitScene extends Phaser.Scene {
     if (!this.currentFruit) return;
     const radius = FRUITS[this.currentFruit.level].radius;
     const x = Phaser.Math.Clamp(rawX, WALL_SIZE + radius, GAME_WIDTH - WALL_SIZE - radius);
+    if (this.currentFruit.characterRig) {
+      this.currentFruit.characterRig.lookBias = Phaser.Math.Clamp((x - this.lastDragX) / 18, -1, 1);
+    }
     this.lastDragX = x;
     this.currentFruit.visual.setPosition(x, spawnY());
     this.currentFruit.characterGlow?.setPosition(x, spawnY());
@@ -2386,6 +2474,10 @@ class FruitScene extends Phaser.Scene {
   // Вертикальная линия наведения не участвует в физике.
   drawGuide(x) {
     this.guide.clear();
+    if (!GUIDE_CONFIG.enabled) {
+      this.guide.setVisible(false);
+      return;
+    }
     this.guide.lineStyle(GUIDE_CONFIG.width, GUIDE_CONFIG.color, GUIDE_CONFIG.alpha);
     this.guide.lineBetween(x, spawnY(), x, SURFACE_Y + GUIDE_CONFIG.surfaceOffset);
     this.guide.setVisible(true);
@@ -2404,6 +2496,7 @@ class FruitScene extends Phaser.Scene {
     this.dragOffsetX = 0;
     this.canDrop = false;
     this.guide.setVisible(false);
+    if (this.currentFruit.characterRig) this.currentFruit.characterRig.releaseAt = this.time.now;
     this.activateFruitPhysics(this.currentFruit);
     this.currentFruit.physics.setVelocity(
       0,
@@ -2954,13 +3047,9 @@ class FruitScene extends Phaser.Scene {
   openMainMenu() {
     this.isMainMenuOpen = true;
     ui.gameWrap.classList.add('is-main-menu-open');
-    ui.mainMenuWorld.textContent = worldName(this.world);
-    const collection = readCollectionLevels(this.world);
-    ui.mainMenuProgress.textContent = t('menu.progress', {
-      unlocked: formatNumber(collection.size),
-      total: formatNumber(this.world.maxSupportedLevels),
-    });
+    renderHomeWorldCards();
     ui.mainMenu.hidden = false;
+    menuWorldPreviews.show();
     this.cancelCurrentFruitDrag();
     this.matter.world.pause();
     this.time.paused = true;
@@ -2972,6 +3061,7 @@ class FruitScene extends Phaser.Scene {
     this.isMainMenuOpen = false;
     ui.gameWrap.classList.remove('is-main-menu-open');
     ui.mainMenu.hidden = true;
+    menuWorldPreviews.hide();
     if (this.gameEnded || this.isPaused) return;
     this.time.paused = false;
     this.matter.world.resume();
@@ -2985,6 +3075,7 @@ class FruitScene extends Phaser.Scene {
     if (this.gameEnded || this.isPaused === value) return;
     if (value) this.cancelCurrentFruitDrag();
     this.isPaused = value;
+    ui.gameWrap.classList.toggle('is-game-paused', value);
     ui.pauseModal.hidden = !value;
     ui.pauseButton.setAttribute('aria-label', t(value ? 'a11y.resumeGame' : 'a11y.pause'));
     ui.pauseButton.classList.remove('is-bouncing');
@@ -3002,6 +3093,7 @@ class FruitScene extends Phaser.Scene {
     this.setSharkPaused(value);
     this.setWorldCharacterAnimationsPaused(value);
     this.startAmbient();
+    pausedRenderer.requestRender();
   }
 
   endGame() {
@@ -3054,12 +3146,7 @@ class FruitScene extends Phaser.Scene {
     if (FRUITS[this.nextLevel]) this.updateNextPreview();
     this.renderProgression();
 
-    ui.mainMenuWorld.textContent = worldName(this.world);
-    const collection = readCollectionLevels(this.world);
-    ui.mainMenuProgress.textContent = t('menu.progress', {
-      unlocked: formatNumber(collection.size),
-      total: formatNumber(this.world.maxSupportedLevels),
-    });
+    renderHomeWorldCards();
 
     if (!ui.worldsModal.hidden) renderWorldCards();
     if (!ui.atlasModal.hidden) this.renderAtlas();
@@ -3088,6 +3175,8 @@ class FruitScene extends Phaser.Scene {
   }
 
   resetInterface() {
+    ui.gameWrap.classList.remove('is-game-paused', 'is-settings-open');
+    pausedRenderer.requestRender();
     ui.score.textContent = '0';
     ui.hudBestScore.textContent = formatNumber(this.bestScore);
     ui.finalScore.textContent = '0';
@@ -3102,6 +3191,7 @@ class FruitScene extends Phaser.Scene {
     ui.gameOver.hidden = true;
     ui.settingsModal.hidden = true;
     ui.languageModal.hidden = true;
+    closePrivacyModal();
     ui.newRecordBadge.hidden = true;
     ui.atlasModal.hidden = true;
     ui.gameWrap.classList.remove('is-atlas-open');
@@ -3115,6 +3205,12 @@ class FruitScene extends Phaser.Scene {
     this.startAmbient();
   }
 }
+
+let atlasFromSettings = false;
+const menuWorldPreviews = createMenuWorldPreviews({
+  host: document.querySelector('#menu-world-previews'),
+  worlds: Object.values(WORLDS),
+});
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -3141,6 +3237,27 @@ const game = new Phaser.Game({
   scene: FruitScene,
 });
 
+const pausedRenderer = createPausedRenderer({
+  game,
+  canIdle: () => isAndroidApp() && Boolean(activeScene()?.isPaused),
+  settleDelay: PAUSED_RENDER_CONFIG.settleDelay,
+});
+const privacyView = createPrivacyView({
+  content: ui.privacyContent,
+  getLocale,
+  translate: t,
+});
+
+function refreshPausedRenderer(event) {
+  // Чтение/scroll политики не требует кадров Phaser; кнопки могут запускать sound fade.
+  if (event?.type === 'pointerdown' && !event.target?.closest?.('button')) return;
+  if (isAndroidApp() && activeScene()?.isPaused) pausedRenderer.requestRender();
+}
+// Один комплект listener на приложение, без привязки к restart игровой сцены.
+window.addEventListener('pointerdown', refreshPausedRenderer, { capture: true, passive: true });
+window.addEventListener('keydown', refreshPausedRenderer, { capture: true });
+window.addEventListener('focus', refreshPausedRenderer);
+
 let resizeFrame = 0;
 function resizeGameToViewport() {
   window.cancelAnimationFrame(resizeFrame);
@@ -3149,6 +3266,7 @@ function resizeGameToViewport() {
     if (nextHeight === gameHeight) return;
     gameHeight = nextHeight;
     game.scale.resize(GAME_WIDTH, gameHeight);
+    refreshPausedRenderer();
   });
 }
 
@@ -3162,6 +3280,7 @@ function activeScene() {
 function restartGame() {
   const scene = activeScene();
   scene.playSound('button');
+  pausedRenderer.requestRender();
   startSceneWithoutMainMenu = true;
   scene.time.paused = false;
   scene.matter.world.resume();
@@ -3171,42 +3290,59 @@ function restartGame() {
   scene.scene.restart();
 }
 
-function renderWorldCards() {
-  ui.worldsGrid.replaceChildren();
-  Object.values(WORLDS).forEach((world) => {
-    const collection = readCollectionLevels(world);
-    const card = document.createElement('article');
-    card.className = `world-card glass ${world.themeClass}${world.id === activeWorldId ? ' is-selected' : ''}`;
-    const previewWrap = document.createElement('div');
-    previewWrap.className = 'world-card-preview';
-    previewWrap.style.backgroundImage = `linear-gradient(180deg, transparent 30%, rgba(0, 13, 44, .42)), url(${world.backgrounds.seabedPath})`;
-    const preview = document.createElement('img');
-    preview.src = world.characters[world.previewCharacterLevel - 1].texturePath;
-    preview.alt = worldName(world);
-    previewWrap.appendChild(preview);
-    const title = document.createElement('h3');
-    title.textContent = worldName(world);
-    const description = document.createElement('p');
-    description.textContent = worldDescription(world);
-    const progress = document.createElement('span');
-    progress.className = 'world-card-progress';
-    progress.textContent = t('worlds.progress', {
-      unlocked: formatNumber(collection.size),
+function renderHomeWorldCards() {
+  const grid = document.querySelector('#home-worlds');
+  // Keep the preview anchors stable when language/progress changes.
+  for (const world of Object.values(WORLDS)) {
+    let card = grid.querySelector(`[data-world="${world.id}"]`);
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.className = `home-world-card ${world.themeClass}`;
+      card.dataset.world = world.id;
+      card.style.setProperty('--seabed', `url("${new URL(world.backgrounds.seabedPath, document.baseURI).href}")`);
+      const portrait = document.createElement('span');
+      portrait.className = 'home-world-portrait';
+      portrait.setAttribute('aria-hidden', 'true');
+      const image = document.createElement('img');
+      image.src = world.characters[world.previewCharacterLevel - 1].texturePath;
+      image.alt = '';
+      portrait.append(image);
+      const copy = document.createElement('span');
+      copy.className = 'home-world-copy';
+      const title = document.createElement('strong');
+      const progress = document.createElement('span');
+      progress.className = 'home-world-progress';
+      const record = document.createElement('span');
+      record.className = 'home-world-record';
+      const stats = document.createElement('span');
+      stats.className = 'home-world-stats';
+      stats.append(progress, record);
+      copy.append(title, stats);
+      if (world.id === 'turtle') {
+        const badge = document.createElement('span');
+        badge.className = 'home-world-new';
+        badge.dataset.i18n = 'menu.new';
+        badge.textContent = t('menu.new');
+        card.append(badge);
+      }
+      card.append(portrait, copy);
+      card.addEventListener('click', () => selectWorld(world.id, true));
+      grid.append(card);
+    }
+    card.querySelector('strong').textContent = worldName(world);
+    card.querySelector('.home-world-progress').textContent = t('menu.worldProgress', {
+      unlocked: formatNumber(readCollectionLevels(world).size),
       total: formatNumber(world.maxSupportedLevels),
     });
-    const selectedMark = document.createElement('span');
-    selectedMark.className = 'world-card-selected-mark';
-    selectedMark.textContent = t('worlds.selected');
-    selectedMark.hidden = world.id !== activeWorldId;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'modal-button glass glass-button glass-button-secondary';
-    button.textContent = t(world.id === activeWorldId ? 'worlds.selectedButton' : 'worlds.selectButton');
-    button.disabled = world.id === activeWorldId;
-    button.addEventListener('click', () => selectWorld(world.id));
-    card.append(previewWrap, selectedMark, title, description, progress, button);
-    ui.worldsGrid.appendChild(card);
-  });
+    card.querySelector('.home-world-record').textContent = t('menu.worldRecord', {
+      score: formatNumber(readBestScore(world.id)),
+    });
+  }
+}
+
+function renderWorldCards() {
+  renderHomeWorldCards();
 }
 
 function renderLanguageOptions() {
@@ -3251,27 +3387,63 @@ function closeLanguageModal() {
 function openWorldsModal() {
   activeScene().playSound('button');
   renderWorldCards();
+  // Use the same live cards and preview renderer in both entry points.
+  ui.worldsGrid.append(document.querySelector('#home-worlds'));
   ui.worldsModal.hidden = false;
+  ui.gameWrap.classList.add('is-worlds-open');
+  menuWorldPreviews.mount(ui.worldsGrid);
+  menuWorldPreviews.show();
+  // Focus/scale changes must not scroll the clipped gameplay container.
+  ui.gameWrap.scrollLeft = 0;
+  ui.gameWrap.scrollTop = 0;
 }
 
 function closeWorldsModal() {
   ui.worldsModal.hidden = true;
+  ui.gameWrap.classList.remove('is-worlds-open');
+  ui.settingsButton.before(document.querySelector('#home-worlds'));
+  menuWorldPreviews.mount(ui.mainMenu.querySelector('.main-menu-card'));
+  if (ui.mainMenu.hidden) menuWorldPreviews.hide();
+  else menuWorldPreviews.show();
 }
 
 function openSettingsModal() {
+  menuWorldPreviews.hide();
   activeScene().playSound('button');
   ui.currentLanguageName.textContent = getLanguageLabel();
   ui.settingsModal.hidden = false;
+  ui.gameWrap.classList.add('is-settings-open');
+}
+
+// Политика открывается локально поверх настроек, без выхода из текущей партии.
+function openPrivacyModal() {
+  activeScene().playSound('button');
+  ui.privacyModal.hidden = false;
+  ui.gameWrap.classList.add('is-privacy-open');
+  void privacyView.show();
+  ui.privacyCloseButton.focus({ preventScroll: true });
+}
+
+function closePrivacyModal() {
+  const wasOpen = !ui.privacyModal.hidden;
+  ui.privacyModal.hidden = true;
+  ui.gameWrap.classList.remove('is-privacy-open');
+  privacyView.close();
+  if (wasOpen) ui.privacyButton.focus({ preventScroll: true });
 }
 
 function closeSettingsModal() {
+  closePrivacyModal();
   closeLanguageModal();
   ui.settingsModal.hidden = true;
+  ui.gameWrap.classList.remove('is-settings-open');
+  if (!ui.mainMenu.hidden) menuWorldPreviews.show();
 }
 
 function returnToMainMenu() {
   const scene = activeScene();
   scene.playSound('button');
+  pausedRenderer.requestRender();
   forceMainMenuAfterRestart = true;
   startSceneWithoutMainMenu = false;
   ui.pauseModal.hidden = true;
@@ -3282,13 +3454,32 @@ function returnToMainMenu() {
   scene.scene.restart();
 }
 
-function selectWorld(worldId) {
-  if (!WORLDS[worldId] || worldId === activeWorldId) return;
+function selectWorld(worldId, startImmediately = false) {
+  if (!WORLDS[worldId]) return;
+  if (worldId === activeWorldId) {
+    if (startImmediately && ui.worldLoading.hidden) {
+      const scene = activeScene();
+      scene.playSound('button');
+      closeWorldsModal();
+      scene.closeMainMenu();
+      if (scene.isPaused) scene.setPaused(false);
+      pausedRenderer.requestRender();
+    }
+    return;
+  }
+  if (!ui.worldLoading.hidden) return;
   const scene = activeScene();
   scene.playSound('button');
+  pausedRenderer.requestRender();
+  if (startImmediately) {
+    startSceneWithoutMainMenu = true;
+    menuWorldPreviews.hide();
+  }
   saveSelectedWorldId(worldId);
   activeWorldId = worldId;
   activeWorld = WORLDS[worldId];
+  ui.worldLoading.hidden = false;
+  ui.gameWrap.setAttribute('aria-busy', 'true');
   FRUITS = activeWorld.characters;
   FISH_DATA = FRUITS;
   rebuildProgressionSlots();
@@ -3323,21 +3514,14 @@ ui.ambientToggleButton.addEventListener('click', () => {
   scene.playSound('button');
   scene.setAmbientEnabled(!scene.ambientEnabled);
 });
-ui.mainSoundToggleButton.addEventListener('click', () => {
-  const scene = activeScene();
-  if (scene.soundEnabled) scene.playSound('button');
-  scene.toggleSound();
-  if (scene.soundEnabled) scene.playSound('button');
-});
 ui.pauseRestartButton.addEventListener('click', restartGame);
 ui.restartButton.addEventListener('click', restartGame);
-ui.playButton.addEventListener('click', () => {
-  const scene = activeScene();
-  scene.playSound('button');
-  scene.closeMainMenu();
+ui.atlasButton.addEventListener('click', () => {
+  closeSettingsModal();
+  atlasFromSettings = true;
+  menuWorldPreviews.hide();
+  activeScene().openAtlas();
 });
-ui.worldsButton.addEventListener('click', openWorldsModal);
-ui.atlasButton.addEventListener('click', () => activeScene().openAtlas());
 ui.settingsButton.addEventListener('click', openSettingsModal);
 ui.pauseSettingsButton.addEventListener('click', openSettingsModal);
 ui.languageButton.addEventListener('click', openLanguageModal);
@@ -3346,6 +3530,16 @@ ui.languageModal.addEventListener('click', (event) => {
   if (event.target === ui.languageModal) closeLanguageModal();
 });
 ui.settingsCloseButton.addEventListener('click', closeSettingsModal);
+ui.privacyButton.addEventListener('click', openPrivacyModal);
+// Один click для touch/мыши/клавиатуры. Закрытие на pointerup раньше click может
+// перенаправить совместимый click на крестик настроек под исчезнувшей панелью.
+ui.privacyCloseButton.addEventListener('click', (event) => {
+  event.stopPropagation();
+  closePrivacyModal();
+});
+ui.privacyModal.addEventListener('click', (event) => {
+  if (event.target === ui.privacyModal) closePrivacyModal();
+});
 ui.settingsModal.addEventListener('click', (event) => {
   if (event.target === ui.settingsModal) closeSettingsModal();
 });
@@ -3385,7 +3579,8 @@ ui.fishUnlockModal.addEventListener('click', () => activeScene().closeFishUnlock
 // Единый возврат из внутренних экранов для Escape и Android Back.
 function closeTopModal(includeUnlock = false) {
   const scene = activeScene();
-  if (!ui.languageModal.hidden) closeLanguageModal();
+  if (!ui.privacyModal.hidden) closePrivacyModal();
+  else if (!ui.languageModal.hidden) closeLanguageModal();
   else if (!ui.settingsModal.hidden) closeSettingsModal();
   else if (!ui.worldsModal.hidden) closeWorldsModal();
   else if (!ui.fishDetailModal.hidden) scene.closeFishDetail();
@@ -3404,6 +3599,8 @@ let nativeSuspendedState = null;
 void initializeNativeApp({
   onBackground() {
     if (nativeSuspendedState) return;
+    menuWorldPreviews.setBackground(true);
+    pausedRenderer.setBackground(true);
     const scene = activeScene();
     const ready = scene?.scene?.isActive();
     if (ready) {
@@ -3425,7 +3622,7 @@ void initializeNativeApp({
     } else {
       nativeSuspendedState = { scene: null };
     }
-    // wake() сбрасывает измерение времени, поэтому нет большого timestep после возврата.
+    // В фоне не нужны ни RAF, ни отрисовка сцены; delta сбрасываем перед возвратом.
     game.loop.sleep();
   },
   onForeground() {
@@ -3438,7 +3635,10 @@ void initializeNativeApp({
       if (!suspended.tweensPaused) suspended.scene.tweens.resumeAll();
       suspended.scene.refreshAudioContextState(true);
     }
+    game.loop.resetDelta();
     game.loop.wake();
+    menuWorldPreviews.setBackground(false);
+    pausedRenderer.setBackground(false);
     resizeGameToViewport();
     // Продолжение партии и разблокировка аудио происходят по действию пользователя.
   },
@@ -3452,12 +3652,21 @@ void initializeNativeApp({
     return true;
   },
 });
-game.events.once(Phaser.Core.Events.DESTROY, () => { void disposeNativeApp(); });
+game.events.once(Phaser.Core.Events.DESTROY, () => {
+  menuWorldPreviews.destroy();
+  pausedRenderer.dispose();
+  window.removeEventListener('pointerdown', refreshPausedRenderer, true);
+  window.removeEventListener('keydown', refreshPausedRenderer, true);
+  window.removeEventListener('focus', refreshPausedRenderer);
+  privacyView.close();
+  void disposeNativeApp();
+});
 
 onLanguageChanged(() => {
   const scene = activeScene();
   if (scene?.scene?.isActive()) scene.refreshLocalizedInterface();
   else renderLanguageOptions();
+  if (!ui.privacyModal.hidden) void privacyView.show();
 });
 
 // Небольшой публичный объект помогает проверять состояние прототипа в консоли.

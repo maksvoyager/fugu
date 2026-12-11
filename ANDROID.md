@@ -51,11 +51,42 @@ npm run android:bundle
 ```
 
 Debug APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
-Unsigned release AAB: `android/app/build/outputs/bundle/release/app-release.aab`.
+Signed release AAB: `android/app/build/outputs/bundle/release/app-release.aab`.
 `android:debug` вызывает assembleDebug, `android:bundle` — bundleRelease.
-Production keystore не создавался, пароли не сохранялись. Для публикации потребуется
-upload key и подписание AAB через Android Studio Generate Signed Bundle / APK,
-затем Play App Signing. Ключи храните вне репозитория; debug key не годится для Play.
+Для отдельной USB-копии рядом с Google Play-версией запустите в `android/`:
+`./gradlew.bat assembleDebug -PbloopTestCopy=true` (после `npm run android:sync`).
+Только debug с этим флагом получает ID `com.voyager.bloop.test` и название
+`BLOOP Test`; namespace/Java Activity не меняются. У копии отдельное хранилище,
+пустой начальный прогресс и debug-подпись. Основное приложение не удаляется.
+Обычные debug и release без флага по-прежнему используют `com.voyager.bloop`.
+Release использует upload key из `%USERPROFILE%/.bloop-signing/bloop-upload.jks`.
+Локальные `storeFile`, `storePassword`, `keyAlias`, `keyPassword` читаются из
+`%USERPROFILE%/.bloop-signing/signing.properties`; секретов в Gradle/Git нет.
+Другой путь к файлу свойств можно передать через `BLOOP_SIGNING_PROPERTIES`.
+На новом компьютере восстановите эту приватную папку из резервной копии.
+Только для первой генерации: `node scripts/create-upload-key.mjs` (с JAVA_HOME на JDK 21).
+Скрипт не перезаписывает существующую папку; на Windows доступ получают текущий
+пользователь и SYSTEM. Пароль хранится в properties открытым текстом для локальной
+сборки: не отправляйте эту папку, сделайте защищённую резервную копию ключа И пароля.
+`bloop-upload-cert.pem` — публичный сертификат, не приватный ключ.
+При подключении Play App Signing можно поручить Google создать app signing key;
+локальный upload key нужен для загрузки AAB. Debug key не годится для Play.
+Release без файла подписи завершается ошибкой вместо создания unsigned AAB.
+Для release build helper использует один worker, JVM 384 MB и два CPU потока:
+это обход нехватки native memory Java на компьютере сборки, не ограничение игры.
+После `npm run android:bundle` выполните `npm run android:verify-bundle`:
+проверяется JAR-подпись AAB и её совпадение с upload-сертификатом. AAB не устанавливают
+на телефон напрямую: загрузите его в тестовый трек Play Console. Публикация здесь
+не выполняется. Перед каждым следующим обновлением увеличивайте `versionCode`
+в `android/app/build.gradle` (сейчас 1, версия 1.0).
+Если Windows исчерпала виртуальную память уже ПОСЛЕ `packageReleaseBundle` и
+успешного `lintVitalRelease`, можно подписать свежую упаковку отдельно:
+`node scripts/sign-packaged-release.mjs`, затем
+`node scripts/verify-release-bundle.mjs BLOOP-release.aab`.
+Это создаёт подписанный `BLOOP-release.aab` в корне проекта, не перезаписывая
+существующий файл. Нельзя подписывать устаревший intermediary bundle после
+изменения исходников или неуспешной упаковки/lint. Для обычных следующих сборок
+предпочтительна полная Gradle-сборка после освобождения памяти компьютера.
 Также потребуются карточка приложения, Data Safety/privacy, возрастной рейтинг
 и проверка актуальных требований Google Play на дату выпуска. Автопубликации нет.
 
@@ -94,11 +125,32 @@ Matter, clock, TweenManager и Phaser loop останавливаются. Эф�
 обновлённым временем; партия ожидает Continue. Настройки Sound/Ambient сохраняются,
 разблокировка аудио выполняется после следующего действия игрока.
 
-Back закрывает language/settings/worlds/detail/atlas/unlock. В gameplay открывает
+Back закрывает privacy/language/settings/worlds/detail/atlas/unlock. В gameplay открывает
 Pause; из Pause/Game Over возвращает Main Menu; из Main Menu завершает Activity
 через App.exitApp(). Закрытие использует существующие функции экранов.
 Флаг nativeInBackground также блокирует поздний запуск звука после незавершённого
 AudioContext unlock; этот флаг применяется исключительно в Android lifecycle.
+
+### Пауза и политика на Android WebView
+
+`src/paused-renderer.js` останавливает Phaser loop на установившейся ручной паузе
+через 2000 мс (`PAUSED_RENDER_CONFIG` в `src/game.js`). HTML UI остаётся доступен.
+Нажатие кнопки даёт короткое окно кадров для существующих звуковых fade; Continue,
+Restart и выбор мира возвращают обычный цикл без ограничения игрового FPS.
+Перед wake сбрасывается delta. Один idle timer очищается при restart/background/destroy.
+Прокрутка текста политики не пробуждает Phaser. CSS-декорации на паузе неподвижны;
+fullscreen/nested blur на Android убран, скрытые родительские панели не композируются.
+
+Политика показана обычным scroll-контейнером, не iframe. `src/privacy-view.js`
+один раз читает встроенный `./privacy.html`, выбирает RU или EN и переносит только
+текстовые блоки. Текст политики не дублируется в JS. Закрытие отменяет применение
+позднего результата; ошибка показывает сообщение и позволяет повторить загрузку
+при новом открытии. Крестик 48×48 расположен в отдельном неподвижном заголовке;
+используется один click без раннего pointerup и проваливания тапа в нижнее окно.
+
+Проверены Chromium с mock Android bridge, оба мира, touch-scroll, серия открытий,
+Back/lifecycle, Continue/Restart и относительные пути `/fugu/`. Это не заменяет
+проверку системной шторки на реальном Realme и физического iPhone Safari.
 
 ## i18n и сохранения
 
@@ -129,9 +181,11 @@ Merged manifest следует дополнительно проверить п�
 ## Иконка и заставка
 
 Launcher icons пяти density созданы из assets/branding/bloop-icon.png.
-Adaptive foreground 108dp содержит весь исходник в центральном квадрате 46dp:
-его диагональ меньше безопасного круга 66dp. Рыба/пузыри сохраняются при масках
-Android, ценой небольшого размера рисунка. Background — цвет BLOOP cyan.
+Adaptive foreground содержит исходную картинку размером 60dp по центру холста 108dp.
+Отдельный bitmap background продолжает крайние цвета исходника на весь холст,
+без однотонного синего бортика. Рыба не увеличивается до размера технического холста.
+Android маскирует края; внешние угловые пузырьки могут обрезаться круглой маской.
+Скрипт scripts/generate-icons.py создаёт проверочный preview масок в android/build/.
 Оригинал не изменён, новый рисунок не создавался.
 Логотип скопирован без изменения в drawable-nodpi.
 

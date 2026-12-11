@@ -1,0 +1,16 @@
+{
+  "tool": "built-in image_gen",
+  "purpose": "Visual proposals for turtle levels 9 and 4",
+  "concepts": [
+    {
+      "key": "aurora-sapphire",
+      "path": "D:/Games/fruits-game/output/concepts/turtle-colors/original-level9-green.png",
+      "prompt": "Use case: precise-object-edit. Asset type: alternative character concept PNG for BLOOP, sea turtle level 9 Aurora. Edit reference image, preserving EXACT pose, 3/4 camera, compact silhouette, framing, head size and position, eyes and mouth positions, flipper placement, gentle friendly expression, soft polished 3D-cartoon rendering and transparent background. Redesign colors/materials and shell ornament only: deep midnight sapphire-blue shell with luminous royal-blue shading; flowing mother-of-pearl and silver curved aurora inlays across the scutes instead of the original golden leaf filigree. A few tasteful tiny pearl accents. Keep the small three rounded NATURAL shell crest ridges, recolored sapphire with pearly highlights. Face and flippers warm ivory-cream with subtle pale blue markings, soft peach cheeks, large warm amber eyes. Absolutely no emerald, jade or mint-green body/shell colors, no gold borders: this turtle must look very different from green-and-gold level 8. Elegant collectible final-level character, friendly rather than stern. Maintain cool blue upper rim light and soft warm front light. Preserve actual alpha transparency. No scene, no shadow, no text, no glow halo, no jewelry, no added objects."
+    },
+    {
+      "key": "pistachio-strawberry",
+      "path": "D:/Games/fruits-game/output/concepts/turtle-colors/original-level4-green.png",
+      "prompt": "Use case: precise-object-edit. Asset type: alternative character color concept PNG for BLOOP, sea turtle level 4 Pistachio. Recolor the reference while preserving EXACT pose, 3/4 camera, round head and shell outlines, all anatomy, head size and position, closed happy crescent eyes, little smile, facial landmarks, four compact flippers, framing, translucent edges, soft polished 3D-cartoon style, lighting and actual transparent background. Replace mint/pistachio green with warm STRAWBERRY ROSE PINK shell, softly shaded rosy pink and cream scute borders. Preserve the existing delicate leaf-shaped motifs, recoloring them warm ivory cream. Face pale creamy peach with soft strawberry-pink forehead markings and rosy cheeks; flippers warm light pink with deeper rose spots. No green skin or green shell. Keep this clearly warm pink, not lilac or lavender, to distinguish level 6. Gentle cool blue upper rim light and warm front light. Calm sweet expression. No text, no scene, no ground shadow, no halo, no props, no added objects."
+    }
+  ]
+}
