@@ -1239,7 +1239,8 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
   min-width: 0; min-height: 104px; padding: 12px 5px; border-radius: 22px;
   flex-direction: column; gap: 8px; font-size: clamp(15px, 4vw, 19px);
 }
-.pause-icon { display: block; flex-shrink: 0; filter: drop-shadow(0 3px 3px #002c6680); }
+.home-gear, .pause-icon { display: block; flex-shrink: 0; filter: drop-shadow(0 3px 3px #002c6680); }
+.home-gear { width: 26px; height: 26px; }
 .pause-tile .pause-icon { width: clamp(36px, 10vw, 46px); aspect-ratio: 1; }
 .pause-tile span { max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
 .pause-card .pause-restart {
