@@ -49,14 +49,17 @@ export function characterBlink(phase, start, duration = .028) {
 // Winking characters keep the other eye open throughout their expression.
 export function updateEyeClosures(rig, phase, now = Infinity) {
   const motion = rig.profile;
+  const celebration = rig.celebrateAt == null ? 0 : characterBlink(now, rig.celebrateAt, 240);
+  if (now >= rig.celebrateAt + 240) rig.celebrateAt = undefined;
   if (motion.winkEye) {
-    const closure = now < (rig.winkReadyAt ?? 0) ? 0
-      : characterBlink(phase, rig.winkAt, motion.winkDuration ?? 200 / motion.cycleDuration);
+    const closure = Math.max(celebration, now < (rig.winkReadyAt ?? 0) ? 0
+      : characterBlink(phase, rig.winkAt, motion.winkDuration ?? 200 / motion.cycleDuration));
     rig.blinkLeft = motion.winkEye === 'left' ? closure : 0;
     rig.blinkRight = motion.winkEye === 'right' ? closure : 0;
     return;
   }
   const closure = Math.max(
+    celebration,
     characterBlink(phase, rig.blinkAt, motion.blinkDuration),
     rig.doubleBlink ? characterBlink(phase, rig.blinkAt + .055, motion.blinkDuration) : 0,
   );

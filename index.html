@@ -54,18 +54,24 @@
         </div>
 
         <header class="hud">
-          <div class="hud-stat next-bubble glass glass-hud" data-game-ui>
+          <div class="hud-stat next-bubble" data-game-ui>
             <span class="hud-label" data-i18n="hud.next">Next</span>
             <div id="next-fruit" class="next-fruit" aria-label="Next character"></div>
           </div>
 
-          <div class="hud-stat score-bubble glass glass-hud" data-game-ui aria-live="polite">
+          <div class="hud-stat score-bubble" data-game-ui aria-live="polite">
             <span class="hud-label" data-i18n="hud.score">Score</span>
             <strong id="score">0</strong>
           </div>
 
-          <div class="hud-stat best-bubble glass glass-hud" data-game-ui aria-live="polite">
+          <div class="hud-stat best-bubble" data-game-ui aria-live="polite">
             <span class="hud-label" data-i18n="hud.best">Best</span>
+            <svg id="golden-cup" class="hud-cup" viewBox="0 0 32 32" aria-hidden="true">
+              <defs><linearGradient id="cup-gold"><stop stop-color="#ffac0b"/><stop offset=".4" stop-color="#fff28a"/><stop offset="1" stop-color="#ff9400"/></linearGradient></defs>
+              <path d="M8 6H3Q3 16 12 16M24 6h5q0 10-9 10" fill="none" stroke="#ffca34" stroke-width="3"/>
+              <path fill="url(#cup-gold)" d="M7 3h18q0 15-7 16v5l6 2v3H8v-3l6-2v-5Q7 18 7 3"/>
+              <path stroke="#fff9bc" stroke-width="2" d="M8 4h16"/>
+            </svg>
             <strong id="hud-best-score">0</strong>
           </div>
 
@@ -81,87 +87,135 @@
         <p id="control-hint" class="hint" data-i18n="hud.controlHint">Hold and drag · release to launch</p>
 
         <div id="atlas-modal" class="modal atlas-modal" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
-          <section class="atlas-card glass glass-strong glass-panel glass-modal">
+          <section class="atlas-card">
             <button id="atlas-close-button" class="modal-close-button glass glass-button glass-icon-button glass-button-tertiary" type="button" aria-label="Close Atlas" data-i18n-aria-label="a11y.closeAtlas">×</button>
             <div class="atlas-scroll">
-            <span class="modal-kicker" data-i18n="atlas.kicker">Collection of underwater worlds</span>
             <h2 id="atlas-title" data-i18n="atlas.title">Underwater Atlas</h2>
-            <div id="atlas-world-tabs" class="atlas-world-tabs" aria-label="Choose an Atlas world" data-i18n-aria-label="a11y.atlasWorlds"></div>
-            <div id="atlas-grid" class="atlas-grid" aria-label="Character collection" data-i18n-aria-label="a11y.atlasCollection"></div>
+            <div id="atlas-world-tabs" class="atlas-world-tabs" aria-label="Choose an Atlas world" data-i18n-aria-label="a11y.atlasWorlds">
+              <button type="button" class="glass glass-button" data-step="-1">‹</button>
+              <strong id="atlas-world" aria-live="polite"></strong>
+              <button type="button" class="glass glass-button" data-step="1">›</button>
+            </div>
+            <div class="atlas-progress"><progress id="atlas-meter" max="9" value="0" aria-labelledby="atlas-world"></progress><strong id="atlas-count"></strong></div>
+            <div class="atlas-stage">
+            <div id="atlas-grid" class="atlas-grid" aria-label="Character collection" data-i18n-aria-label="a11y.atlasCollection"></div></div>
             </div>
           </section>
         </div>
 
         <div id="fish-detail-modal" class="modal fish-detail-modal" role="dialog" aria-modal="true" aria-labelledby="fish-detail-name" hidden>
-          <section class="fish-detail-card glass glass-strong glass-panel glass-modal">
-            <img id="fish-detail-image" class="fish-detail-image" src="" alt="" />
-            <span id="fish-detail-level" class="modal-kicker"></span>
-            <h2 id="fish-detail-name"></h2>
+          <section class="fish-detail-card">
+            <button id="detail-dismiss" type="button" class="glass glass-button" data-i18n-aria-label="atlas.detailClose">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M6 18 18 6"/></svg>
+            </button>
+            <span id="fish-detail-level"></span>
+            <h2 id="fish-detail-name" aria-live="polite"></h2>
+            <div class="detail-stage">
+              <button type="button" class="glass glass-button" data-direction="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+              <div id="detail-portrait"><img id="fish-detail-image" alt="" /></div>
+              <button type="button" class="glass glass-button" data-direction="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+            </div>
             <p id="fish-detail-character" class="fish-detail-character"></p>
             <p id="fish-detail-description" class="fish-detail-description"></p>
-            <button id="fish-detail-close-button" class="modal-button glass glass-button glass-button-primary" type="button" data-i18n="atlas.detailClose">Close</button>
+            <button id="fish-detail-close-button" class="modal-button glass glass-button glass-button-primary" type="button" data-i18n="atlas.detailClose">Back to Atlas</button>
           </section>
         </div>
 
         <div id="fish-unlock-modal" class="modal fish-unlock-modal" role="dialog" aria-modal="true" aria-labelledby="fish-unlock-title" hidden>
-          <section class="fish-unlock-card glass glass-strong glass-panel glass-modal">
+          <section class="fish-unlock-card">
             <span id="fish-unlock-title" class="fish-unlock-kicker" data-i18n="atlas.newCharacter">New character!</span>
-            <img id="fish-unlock-image" class="fish-unlock-image" src="" alt="" />
+            <div class="unlock-stage">
+              <div class="unlock-sparks" aria-hidden="true"></div>
+              <div id="unlock-portrait"><img id="fish-unlock-image" alt="" /></div>
+            </div>
             <h2 id="fish-unlock-name"></h2>
-            <p id="fish-unlock-description"></p>
+            <p id="fish-unlock-level"></p>
             <span class="fish-unlock-hint" data-i18n="atlas.tapToClose">Tap to close</span>
           </section>
         </div>
 
         <div id="pause-modal" class="modal pause-modal" role="dialog" aria-modal="true" aria-label="Pause" data-i18n-aria-label="a11y.pause" hidden>
-          <section class="pause-dialog-shell glass glass-strong glass-panel glass-modal" aria-labelledby="pause-game-title">
-            <span class="pause-sheet-highlight" aria-hidden="true"></span>
-            <h1 id="pause-game-title" class="pause-game-title">
-              <img class="pause-menu-logo" src="./assets/branding/bloop-logo.png" width="1713" height="460" alt="BLOOP" />
-            </h1>
+          <div class="pause-dialog-shell">
+            <div class="pause-sea" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i>
+              <div id="pause-portrait"><img alt="" /></div>
+            </div>
             <div class="pause-card">
               <button id="continue-button" class="modal-button pause-continue glass glass-button glass-button-primary" type="button">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg>
                 <span data-i18n="pause.continue">Continue</span>
               </button>
               <div class="pause-tiles">
-                <button id="pause-restart-button" class="pause-tile glass glass-button glass-button-secondary" type="button">
-                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"/></svg>
-                  <span data-i18n="pause.restart">Restart</span>
-                </button>
                 <button id="pause-worlds-button" class="pause-tile glass glass-button glass-button-secondary" type="button">
-                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c3-2 5 2 9 0s6 2 9 0M5 15c0-4 3-7 6-7l2 7M11 8c0-3 3-5 5-5l4 12M6 4c-2 2-2 4-1 6"/></svg>
+                  <svg class="pause-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+                    <defs>
+                      <radialGradient id="pause-world-ocean" cx=".35" cy=".2" r=".8">
+                        <stop stop-color="#98ffff"/><stop offset=".42" stop-color="#15c5fa"/><stop offset=".83" stop-color="#007bc8"/><stop offset="1" stop-color="#004788"/>
+                      </radialGradient>
+                      <linearGradient id="pause-world-land" x2="0" y2="1">
+                        <stop stop-color="#e4ff58"/><stop offset=".45" stop-color="#98ec15"/><stop offset="1" stop-color="#46ad08"/>
+                      </linearGradient>
+                      <path id="pause-world-map" d="M11 12Q22 1 36 4L34 9Q41 13 34 15L29 14L24 19Q20 21 24 24L28 25L31 31L26 30L22 26Q13 24 15 18ZM31 31Q35 26 42 29L47 33Q55 34 51 39L46 44L43 50Q35 58 36 53L37 44Q25 39 31 31ZM5 25Q14 31 11 39L9 46Q3 37 5 25ZM49 11Q58 17 60 28L55 27L51 22L48 21Z"/>
+                    </defs>
+                    <circle cx="32" cy="32" r="30" fill="url(#pause-world-ocean)" stroke="#59e9ff"/>
+                    <use href="#pause-world-map" y="2" fill="#004e5b" opacity=".65"/>
+                    <use href="#pause-world-map" fill="url(#pause-world-land)" stroke="#cbff54" stroke-width=".6"/>
+                    <path d="M9 19Q17 5 32 5Q17 10 9 19" fill="white" opacity=".65"/>
+                  </svg>
                   <span data-i18n="pause.selectWorld">Choose world</span>
                 </button>
                 <button id="pause-settings-button" class="pause-tile glass glass-button glass-button-secondary" type="button">
-                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M7 14v6"/></svg>
+                  <svg class="pause-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+                    <defs>
+                      <radialGradient id="pause-gear-pearl" cy=".32" r=".66">
+                        <stop stop-color="#bedfff"/><stop offset=".47" stop-color="#fff"/><stop offset=".74" stop-color="#f0faff"/><stop offset="1" stop-color="#a7cae9"/>
+                      </radialGradient>
+                      <path id="pause-gear-gear" fill-rule="evenodd" d="M27 3H37L39 10L43 12L50 8L56 14L52 21L54 25L61 27V37L54 39L52 43L56 50L50 56L43 52L39 54L37 61H27L25 54L21 52L14 56L8 50L12 43L10 39L3 37V27L10 25L12 21L8 14L14 8L21 12L25 10Z M32 21a11 11 0 1 0 0 22a11 11 0 1 0 0-22Z"/>
+                    </defs>
+                    <g stroke-width="2" stroke-linejoin="round">
+                      <use href="#pause-gear-gear" y="2" fill="#7399be" stroke="#7399be"/>
+                      <use href="#pause-gear-gear" fill="url(#pause-gear-pearl)" stroke="#e8f7ff"/>
+                    </g>
+                  </svg>
                   <span data-i18n="pause.settings">Settings</span>
                 </button>
               </div>
+              <button id="pause-restart-button" class="pause-restart glass glass-button glass-button-secondary" type="button">
+                <svg class="pause-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+                  <defs>
+                    <linearGradient id="pause-restart-pearl" x2="0" y2="1">
+                      <stop stop-color="#fff"/><stop offset=".55" stop-color="#def2ff"/><stop offset="1" stop-color="#fff"/>
+                    </linearGradient>
+                    <path id="pause-restart-arrow" d="M13 14A26 26 0 1 1 10 47Q7 42 12 40Q16 38 19 42A16 16 0 1 0 21 21L28 27Q30 30 26 30L7 28Q4 28 5 24L6 6Q6 2 9 5Z"/>
+                  </defs>
+                  <use href="#pause-restart-arrow" y="3" fill="#8eb8de"/>
+                  <use href="#pause-restart-arrow" fill="url(#pause-restart-pearl)"/>
+                </svg>
+                <span data-i18n="pause.restart">Restart</span>
+              </button>
             </div>
-          </section>
+          </div>
         </div>
 
         <div id="settings-modal" class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
           <section class="modal-card settings-card glass glass-strong glass-panel glass-modal">
-            <span class="modal-kicker" data-i18n="settings.kicker">Sound and ambience</span>
             <h2 id="settings-title" data-i18n="settings.title">Settings</h2>
             <div class="settings-options">
             <button id="sound-toggle-button" class="settings-option glass glass-button glass-button-tertiary sound-toggle-button" type="button" aria-pressed="true" aria-label="Turn sound off">
-              <svg class="sound-toggle-icon sound-toggle-icon-on ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12"/></svg>
-              <svg class="sound-toggle-icon sound-toggle-icon-off ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="m16 9 5 5m0-5-5 5"/></svg>
-              <span class="settings-option-copy"><strong id="sound-toggle-text" data-i18n="settings.sound">Sound</strong><small data-i18n="settings.soundDescription">Effects and buttons</small></span>
+              <span class="reef-icon" aria-hidden="true"></span>
+              <span class="settings-option-copy"><strong id="sound-toggle-text" data-i18n="settings.sound">Sound</strong></span>
               <span class="game-toggle" aria-hidden="true"><i></i></span>
             </button>
             <button id="ambient-toggle-button" class="settings-option glass glass-button glass-button-tertiary sound-toggle-button ambient-toggle-button" type="button" aria-pressed="true" aria-label="Turn ambience off">
-              <svg class="sound-toggle-icon sound-toggle-icon-on ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 4.3-2 6.5 0M3 13c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 4.3-2 6.5 0"/></svg>
-              <svg class="sound-toggle-icon sound-toggle-icon-off ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 4.3-2 6.5 0"/><path d="m16 16 5 5m0-5-5 5"/></svg>
-              <span class="settings-option-copy"><strong id="ambient-toggle-text" data-i18n="settings.ambient">Ambience</strong><small data-i18n="settings.ambientDescription">Underwater atmosphere</small></span>
+              <span class="reef-icon" aria-hidden="true"></span>
+              <span class="settings-option-copy"><strong id="ambient-toggle-text" data-i18n="settings.ambient">Ambience</strong></span>
               <span class="game-toggle" aria-hidden="true"><i></i></span>
             </button>
             <button id="atlas-button" class="settings-option glass glass-button glass-button-tertiary" type="button">
-              <svg class="sound-toggle-icon ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5c3.2-.8 5.8-.2 8 1.6v12c-2.2-1.8-4.8-2.4-8-1.6v-12Z"/><path d="M20 5.5c-3.2-.8-5.8-.2-8 1.6v12c2.2-1.8 4.8-2.4 8-1.6v-12Z"/></svg>
+              <span class="reef-icon reef-book" aria-hidden="true"></span>
               <span class="settings-option-copy"><strong data-i18n="menu.atlas">Atlas</strong></span>
+              <span class="reef-icon reef-jelly" aria-hidden="true"></span>
+              <svg class="language-chevron ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
             </button>
             <button id="language-button" class="settings-option language-settings-button glass glass-button glass-button-tertiary" type="button">
               <svg class="sound-toggle-icon ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.7 5.5 3.7 9S14.5 18.5 12 21M12 3C9.5 5.5 8.3 8.5 8.3 12S9.5 18.5 12 21"/></svg>
@@ -176,10 +230,9 @@
 
         <div id="language-modal" class="modal language-modal" role="dialog" aria-modal="true" aria-labelledby="language-title" hidden>
           <section class="modal-card language-card glass glass-strong glass-panel glass-modal">
-            <button id="language-close-button" class="modal-close-button glass glass-button glass-icon-button glass-button-tertiary" type="button" aria-label="Close language selection" data-i18n-aria-label="a11y.closeLanguage">×</button>
-            <span class="modal-kicker" data-i18n="language.kicker">Interface language</span>
             <h2 id="language-title" data-i18n="language.title">Language</h2>
             <div id="language-list" class="language-list"></div>
+            <button id="language-close-button" class="modal-button settings-done-button glass glass-button" type="button" data-i18n="settings.close" data-i18n-aria-label="a11y.closeLanguage">Close</button>
           </section>
         </div>
 
@@ -187,20 +240,23 @@
           <section class="modal-card privacy-card glass glass-strong glass-panel glass-modal">
             <header class="privacy-header">
               <h2 id="privacy-title" data-i18n="settings.privacy">Privacy policy</h2>
-              <button id="privacy-close-button" class="modal-close-button glass glass-button glass-icon-button glass-button-tertiary" type="button" aria-label="Close privacy policy" data-i18n-aria-label="a11y.closePrivacy">×</button>
             </header>
             <div id="privacy-content" class="privacy-content" tabindex="0" role="region" aria-labelledby="privacy-title" aria-busy="false"></div>
+            <button id="privacy-close-button" class="modal-button settings-done-button glass glass-button" type="button" data-i18n="settings.close" data-i18n-aria-label="a11y.closePrivacy">Close</button>
           </section>
         </div>
 
-        <div id="game-over" class="modal" hidden>
+        <div id="game-over" class="modal" role="dialog" aria-modal="true" aria-labelledby="results-title" hidden>
+          <div class="record-bubbles" aria-hidden="true"></div>
           <div class="modal-card glass glass-strong glass-panel glass-modal game-over-card">
-            <span class="modal-kicker" data-i18n="gameOver.kicker">The surface is full</span>
-            <h2 data-i18n="gameOver.title">Game over</h2>
-            <span id="new-record-badge" class="new-record-badge glass glass-tertiary" data-i18n="gameOver.newRecord" hidden>New record</span>
+            <h2 id="results-title">
+              <svg viewBox="0 0 32 32" aria-hidden="true"><use href="#golden-cup"/></svg>
+              <span data-i18n="gameOver.title">Game over</span>
+            </h2>
+            <div class="round-score"><span data-i18n="hud.score">Score</span><strong id="final-score">0</strong></div>
             <div class="results">
-              <div><span data-i18n="hud.score">Score</span><strong id="final-score">0</strong></div>
-              <div><span data-i18n="hud.best">Best</span><strong id="best-score">0</strong></div>
+              <div><span><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#golden-cup"/></svg><b data-i18n="gameOver.best">Best score</b></span><strong id="best-score">0</strong></div>
+              <div><span data-i18n="gameOver.level">Highest level</span><strong id="round-level">1 / 9</strong></div>
             </div>
             <button id="restart-button" class="modal-button glass glass-button glass-button-primary" type="button" data-i18n="gameOver.retry">Play again</button>
             <button id="game-over-menu-button" class="modal-button glass glass-button glass-button-tertiary" type="button" data-i18n="gameOver.menu">Main menu</button>

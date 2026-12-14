@@ -28,9 +28,17 @@ class Node {
 const document = { createElement(tag) { created++; return new Node(tag); } };
 const character = (level) => ({ level, texturePath: `./assets/level${level}.png`, name: `name${level}`, description: 'description' });
 const worlds = Object.fromEntries(Object.keys(WORLDS).map((id) => [id,
-  { id, characters: Array.from({ length: 9 }, (_, index) => character(index + 1)), lockedTexturePath: './assets/locked.png' }]));
+  { id, backgrounds: WORLDS[id].backgrounds, characters: Array.from({ length: 9 }, (_, index) => character(index + 1)), lockedTexturePath: './assets/locked.png' }]));
 const collection = Object.fromEntries(Object.keys(worlds).map((id) => [id, new Set([0])]));
-const ui = { atlasGrid: new Node(), atlasWorldTabs: new Node() };
+document.baseURI = 'http://localhost/';
+const ui = { atlasGrid: new Node(), atlasWorldTabs: new Node(), atlasCount: new Node(),
+  atlasModal: new Node(), atlasMeter: new Node(), atlasWorld: new Node() };
+ui.atlasModal.hidden = true;
+for (const step of ['-1', '', '1']) {
+  const child = new Node();
+  child.dataset.step = step;
+  ui.atlasWorldTabs.append(child);
+}
 const cache = new Map();
 const factory = new Function('ui', 'document', 'WORLDS', 'readCollectionLevels', 'worldName',
   'characterName', 'characterDescription', 't', 'ATLAS_CONFIG', 'getLocale', 'atlasViewCache', 'atlasTabCache',
@@ -51,10 +59,10 @@ assert.deepEqual(ui.atlasGrid.children, firstCards);
 assert.equal(listeners, 0, 'No listeners may be added by repeated renderAtlas calls.');
 collection.fugu.add(1);
 scene.renderAtlas();
-assert.deepEqual(cache.get('fugu').rows.map((row) => row.image.writes), [1, 2, 1, 1, 1, 1, 1, 1, 1]);
+assert.deepEqual(cache.get('fugu').rows.map((row) => row.image.writes), Array(9).fill(1));
 locale = 'de'; scene.renderAtlas();
 assert.equal(created, initialCreated);
-assert.deepEqual(cache.get('fugu').rows.map((row) => row.image.writes), [1, 2, 1, 1, 1, 1, 1, 1, 1]);
+assert.deepEqual(cache.get('fugu').rows.map((row) => row.image.writes), Array(9).fill(1));
 for (let count = 0; count < 20; count++) {
   for (const id of Object.keys(worlds)) {
     scene.atlasWorldId = id; scene.renderAtlas();
@@ -66,9 +74,15 @@ assert.equal(cache.get('jellyfish').rows.length, 9);
 assert.deepEqual(ui.atlasGrid.children, firstCards);
 scene.atlasWorldId = 'turtle'; scene.renderAtlas();
 assert.equal(ui.atlasGrid.children.length, 9);
-assert.equal(ui.atlasWorldTabs.children.length, 3);
+assert.equal(ui.atlasWorldTabs.children[0].dataset.world, 'jellyfish');
+assert.equal(ui.atlasWorldTabs.children[2].dataset.world, 'fugu');
+assert.equal(ui.atlasCount.textContent, '1 / 9');
+assert.equal(cache.get('turtle').rows[2].image.imagePath, './assets/level3.png');
+assert.equal(cache.get('turtle').rows[2].card.disabled, true);
 collection.turtle.add(2); scene.renderAtlas();
+assert.equal(ui.atlasMeter.value, 2);
+assert.equal(cache.get('turtle').rows[2].card.disabled, false);
 assert.equal(collection.fugu.has(2), false, 'Unlocks remain separate between worlds.');
-assert.deepEqual(cache.get('turtle').rows.map((row) => row.image.writes), [1, 1, 2, 1, 1, 1, 1, 1, 1]);
+assert.deepEqual(cache.get('turtle').rows.map((row) => row.image.writes), Array(9).fill(1));
 assert.equal(listeners, 0);
-console.log('[Atlas] 20 repeat renders/world switches: stable DOM, no listener creation, only changed unlock image, no src reset on locale change.');
+console.log('[Atlas] 20 repeat renders/world switches: stable DOM, no listener creation, individual silhouettes without image reload, no src reset on locale change.');

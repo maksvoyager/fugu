@@ -69,7 +69,6 @@
   --settings-row-gap: 12px;
   --privacy-panel-width: 760px;
   --privacy-panel-height: 82dvh;
-  --privacy-close-size: 48px;
   --privacy-text-size: 15px;
 
   /* ---------- CSS-анимации и эффекты ---------- */
@@ -169,6 +168,8 @@ button { font: inherit; }
 .is-atlas-open .water-rays,
 .is-atlas-open .ambient-bubbles i { animation-play-state: paused; }
 
+#fish-detail-modal[data-world="jellyfish"],
+#atlas-modal[data-world="jellyfish"],
 .game-wrap.world-jellyfish {
   background:
     radial-gradient(ellipse at 50% 5%, rgba(95, 121, 255, .24), transparent 37%),
@@ -178,12 +179,14 @@ button { font: inherit; }
 .game-wrap.world-jellyfish .water-rays { opacity: .28; filter: hue-rotate(42deg); }
 .game-wrap.world-jellyfish .ambient-bubbles { opacity: .55; }
 
+#fish-detail-modal[data-world="turtle"],
+#atlas-modal[data-world="turtle"],
 .game-wrap.world-turtle {
   background:
-    radial-gradient(ellipse at 45% 0, rgba(255, 242, 207, .7), transparent 40%),
-    linear-gradient(180deg, #6fdacb 0%, #269fa8 38%, #13778a 72%, #0c586e 100%);
+    linear-gradient(transparent 82%, #00163540),
+    #041963 url('../assets/backgrounds/turtle_back/stone-arch.png') center / 100% 100% no-repeat;
 }
-.game-wrap.world-turtle .water-rays { opacity: .46; }
+.game-wrap.world-turtle .water-rays { display: none; }
 
 .world-loading {
   position: absolute;
@@ -373,7 +376,8 @@ button { font: inherit; }
   height: 100%;
   object-fit: contain;
   object-position: center;
-  transform: translate(var(--progress-offset-x, 0), var(--progress-offset-y, 0)) scale(var(--progress-scale, 1));
+  translate: var(--progress-offset-x, 0) var(--progress-offset-y, 0);
+  transform: scale(var(--progress-scale, 1));
   transform-origin: center;
   filter: drop-shadow(0 3px 5px rgba(0, 50, 99, .32));
   pointer-events: none;
@@ -608,22 +612,6 @@ button { font: inherit; }
   animation: atlas-overlay-in var(--modal-animation-duration) ease-out;
   touch-action: pan-y;
 }
-.atlas-card {
-  position: relative;
-  width: min(100%, 480px);
-  max-height: 100%;
-  padding: 18px 14px 14px;
-  overflow: auto;
-  border-radius: 34px 38px 32px 40px;
-  text-align: center;
-  scrollbar-width: none;
-}
-.atlas-card::-webkit-scrollbar { display: none; }
-.atlas-card .modal-kicker { display: block; padding: 0 38px; }
-.atlas-card h2 { margin: 3px 0 12px; font-size: clamp(21px, 7vw, 30px); }
-.atlas-world-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 7px; margin: 0 0 10px; }
-.atlas-world-tab { padding: 8px 5px; border-radius: 999px; font-size: 10px; font-weight: 900; }
-.atlas-world-tab.is-selected { background: rgba(129,238,255,.42); border-color: rgba(255,255,255,.86); }
 .modal-close-button {
   position: absolute;
   z-index: 3;
@@ -640,113 +628,7 @@ button { font: inherit; }
   font-weight: 700;
   line-height: 1;
 }
-.atlas-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(108px, 1fr);
-  gap: 7px;
-}
-.atlas-fish-card {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(44px, .82fr) minmax(0, 1.18fr);
-  grid-template-rows: auto auto auto;
-  min-width: 0;
-  min-height: 108px;
-  padding: 8px 8px 8px;
-  align-content: center;
-  align-items: start;
-  column-gap: 7px;
-  row-gap: 3px;
-  overflow: hidden;
-  border: 1px solid rgba(255,255,255,.38);
-  border-radius: 24px 21px 25px 20px;
-  background:
-    radial-gradient(circle at 20% 8%, rgba(255,255,255,.42), transparent 28%),
-    linear-gradient(145deg, rgba(220,249,255,.22), rgba(52,145,207,.18));
-  box-shadow: inset 0 2px 3px rgba(255,255,255,.34), inset 0 -10px 18px rgba(0,73,145,.13);
-  color: #fff;
-  text-align: left;
-  text-shadow: 0 2px 5px rgba(0,49,103,.42);
-  animation: atlas-card-in .34s backwards cubic-bezier(.2,.85,.25,1.18);
-  animation-delay: calc(var(--atlas-index, 0) * 35ms);
-  transition: transform .16s ease, filter .16s ease, border-color .16s ease;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.atlas-fish-card.is-unlocked { cursor: pointer; }
-.atlas-fish-card.is-locked { opacity: .78; }
-.atlas-fish-card:active:not(:disabled) { transform: scale(.96); }
-.atlas-fish-image-wrap {
-  display: grid;
-  grid-column: 1;
-  grid-row: 1 / 4;
-  align-self: center;
-  justify-self: center;
-  width: min(64px, 16vw);
-  height: min(70px, 18vw);
-  place-items: center;
-  overflow: visible;
-}
-.atlas-fish-image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 5px rgba(0,45,91,.34));
-  pointer-events: none;
-}
-.atlas-fish-card strong {
-  grid-column: 2;
-  grid-row: 2;
-  min-width: 0;
-  display: block;
-  font-size: clamp(11px, 3.7vw, 15px);
-  font-weight: 900;
-  line-height: 1.05;
-}
-.atlas-fish-description {
-  grid-column: 2;
-  grid-row: 3;
-  min-width: 0;
-  display: -webkit-box;
-  overflow: hidden;
-  color: rgba(255,255,255,.83);
-  font-size: clamp(7px, 2.15vw, 10px);
-  font-weight: 700;
-  line-height: 1.14;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-.atlas-fish-level {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-}
-
-/* ---------- Увеличенная карточка рыбы ---------- */
 .fish-detail-modal { z-index: 70; background: rgba(0,30,70,.6); }
-.fish-detail-card {
-  width: min(100%, 370px);
-  padding: 24px 24px 22px;
-  border-radius: 46px 40px 48px 42px;
-  text-align: center;
-}
-.fish-detail-image {
-  display: block;
-  width: min(230px, 70vw);
-  height: min(190px, 32vh);
-  margin: -6px auto 6px;
-  object-fit: contain;
-  filter: drop-shadow(0 12px 14px rgba(0,49,99,.35));
-}
-.fish-detail-card h2 { margin-bottom: 12px; }
-.fish-detail-character {
-  margin: 0 0 7px;
-  font-size: 14px;
-  font-weight: 900;
-}
-
 @media (max-width: 480px) {
   .worlds-grid { grid-template-columns: 1fr; }
   .world-card { display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; text-align: left; }
@@ -763,57 +645,76 @@ button { font: inherit; }
 }
 
 /* ---------- Первое открытие новой рыбы ---------- */
-.fish-unlock-modal {
-  z-index: 80;
-  background: rgba(0,32,74,.48);
-  animation: atlas-overlay-in .28s ease-out;
+.is-revealing #game-container canvas, .is-revealing #control-hint { visibility: hidden; }
+.is-revealing.world-jellyfish #game-container {
+  background: url('../assets/backgrounds/jellyfish_back/bottom_seabed.png') center bottom / 100% auto no-repeat;
 }
-.fish-unlock-card {
-  width: min(100%, 370px);
-  padding: 24px 24px 20px;
-  border-radius: 50px 42px 48px 45px;
-  text-align: center;
-  animation: fish-unlock-in .55s cubic-bezier(.15,.85,.2,1.18);
+#fish-unlock-modal {
+  --halo: 24, 242, 255;
+  z-index: 80; overflow: hidden; padding: 18px;
+  background: linear-gradient(#00143766, #000f38bf 36%, #001338ad 70%, #00133155);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+#fish-unlock-modal.is-final { --halo: 255, 195, 43; }
+.fish-unlock-card { width: 100%; text-align: center; position: relative; }
 .fish-unlock-kicker {
-  display: block;
-  font-size: clamp(17px, 5vw, 23px);
-  font-weight: 900;
-  letter-spacing: .08em;
-  text-shadow: 0 0 18px rgba(207,249,255,.95), 0 3px 8px rgba(0,54,105,.35);
+  display: block; position: relative; z-index: 1; font-weight: 900;
+  font-size: clamp(22px, 7vw, 36px); color: #ffdf63; line-height: 1.1;
+  text-shadow: 0 2px 2px #994700, 0 0 14px #ffae2280;
 }
-.fish-unlock-image {
-  display: block;
-  width: min(250px, 72vw);
-  height: min(210px, 35vh);
-  margin: 2px auto -4px;
-  object-fit: contain;
-  filter: drop-shadow(0 14px 18px rgba(0,52,100,.36));
-  animation: fish-unlock-float 1.8s ease-in-out infinite alternate;
+.unlock-stage {
+  width: min(100%, 45vh, 455px); aspect-ratio: 1; position: relative;
+  margin: 0 auto; display: grid; place-items: center;
 }
-.fish-unlock-card h2 { margin: 0 0 8px; }
-.fish-unlock-card p {
-  margin: 0;
-  color: rgba(255,255,255,.86);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.4;
+.unlock-stage::before, .unlock-stage::after {
+  content: ''; position: absolute; inset: -18%; pointer-events: none;
 }
+.unlock-stage::before {
+  background: radial-gradient(circle, rgba(var(--halo),.95) 5%, rgba(var(--halo),.42) 31%, transparent 65%);
+}
+.unlock-stage::after {
+  background: repeating-conic-gradient(transparent 0deg, rgba(var(--halo),.55) 3deg, transparent 6deg 15deg);
+  -webkit-mask-image: radial-gradient(circle, black 12%, transparent 62%);
+  mask-image: radial-gradient(circle, black 12%, transparent 62%);
+}
+#unlock-portrait { position: absolute; inset: 3%; z-index: 2; }
+#fish-unlock-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+#unlock-portrait.has-live-preview img { visibility: hidden; }
+.unlock-sparks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.unlock-sparks i {
+  position: absolute; width: 4%; aspect-ratio: 1;
+  background: radial-gradient(white 10%, #ffe67e 38%, #ffad15 70%);
+  clip-path: polygon(50% 0,61% 37%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 37%);
+}
+#fish-unlock-name {
+  position: relative; margin: 0; line-height: 1.1; font-size: clamp(30px,10vw,52px);
+  font-weight: 900; text-shadow: 0 3px 1px #002357, 0 0 20px #149dff80;
+}
+#fish-unlock-level {
+  display: flex; justify-content: center; align-items: center; gap: 12px;
+  color: #74ffeb; font-size: clamp(18px,5.6vw,27px); font-weight: 900; margin: 10px 0 0;
+}
+.is-final #fish-unlock-level { color: #ffdb61; }
+#fish-unlock-level::before, #fish-unlock-level::after {
+  content: ''; width: 42px; height: 3px; background: linear-gradient(90deg, transparent, currentColor);
+}
+#fish-unlock-level::after { transform: rotate(180deg); }
 .fish-unlock-hint {
-  display: block;
-  margin-top: 15px;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: .08em;
-  opacity: 0;
-  transition: opacity .25s;
+  display: block; color: #e3f7ff; margin-top: clamp(18px,6vh,55px);
+  font-size: clamp(14px, 4vw, 18px); font-weight: 800; opacity: 0; text-shadow: 0 2px 4px #001632;
 }
 .fish-unlock-modal.can-dismiss { cursor: pointer; }
-.fish-unlock-modal.can-dismiss .fish-unlock-hint { opacity: .68; }
-
-@media (hover: hover) and (pointer: fine) {
-  .atlas-fish-card.is-unlocked:hover { transform: scale(1.035); filter: brightness(1.1); border-color: rgba(255,255,255,.72); }
+.can-dismiss .fish-unlock-hint { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #unlock-portrait > img, #unlock-portrait canvas { animation: unlock-pop .48s cubic-bezier(.17,.8,.25,1.25) both; }
+  .unlock-stage::after { animation: unlock-rays 4s linear both; }
+  .unlock-sparks i { animation: unlock-twinkle 1s ease-in-out infinite alternate; }
+  .fish-unlock-hint { transition: opacity .25s; }
+  #fish-unlock-name, #fish-unlock-level { animation: unlock-pop .32s .15s ease-out both; }
 }
+@keyframes unlock-pop { from { opacity: 0; transform: scale(.58); } to { opacity: 1; transform: scale(1); } }
+@keyframes unlock-rays { to { transform: rotate(38deg); } }
+@keyframes unlock-twinkle { from { opacity: .35; transform: scale(.4); } to { opacity: 1; transform: scale(1.2); } }
 
 @keyframes rays { to { transform: skewX(3deg) scaleX(1.05); opacity: .76; } }
 @keyframes drift-up { from { transform: translateY(40px); opacity: 0; } 20% { opacity: .7; } to { transform: translate(10px, -280px); opacity: 0; } }
@@ -825,8 +726,6 @@ button { font: inherit; }
 @keyframes modal-in { from { opacity: 0; transform: scale(.83) translateY(12px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 @keyframes atlas-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes atlas-card-in { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: scale(1); } }
-@keyframes fish-unlock-in { from { opacity: 0; transform: scale(.62) translateY(18px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-@keyframes fish-unlock-float { to { transform: translateY(-7px) rotate(1.2deg); } }
 
 @media (max-width: 370px) {
   :root {
@@ -1035,12 +934,7 @@ button { font: inherit; }
 .modal-kicker { font-size: 9px; letter-spacing: .13em; opacity: .62; }
 .modal-button { min-height: 50px; margin-top: 10px; padding: 12px 17px; border-radius: var(--glass-radius-pill); }
 .modal-close-button { top: 11px; right: 11px; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0 0 3px; font-size: 25px; }
-.pause-card, .settings-card, .game-over-card { width: min(100%, 350px); }
-.pause-dialog-shell { width: min(100%, 350px); text-align: center; }
-.pause-game-title { margin: 0 0 17px; line-height: 0; }
-.pause-menu-logo { display: block; width: min(64vw, 270px); height: auto; margin: 0 auto; object-fit: contain; filter: drop-shadow(0 6px 14px rgba(56,191,255,.22)); }
-.pause-card { padding-top: 18px; }
-.pause-worlds-button { background-image: linear-gradient(180deg, rgba(194,210,255,.3), rgba(var(--ui-secondary-rgb), .28) 48%, rgba(var(--ui-violet-rgb), .36)); }
+.settings-card, .game-over-card { width: min(100%, 350px); }
 .pause-card .modal-button:first-child { margin-top: 0; }
 .settings-modal { z-index: 100; }
 .settings-card { position: relative; text-align: center; }
@@ -1068,15 +962,12 @@ button { font: inherit; }
 .privacy-modal,
 .privacy-card,
 .privacy-header .glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
-.privacy-card { background-color: rgba(var(--ui-panel-rgb), .86); }
-.privacy-header { display: flex; flex: none; align-items: flex-start; gap: 12px; padding-bottom: 16px; z-index: 3; }
-.privacy-header h2 { flex: 1; min-width: 0; margin: 4px 0 0; text-align: left; font-size: clamp(20px, 5vw, 28px); line-height: 1.2; }
-.privacy-header > #privacy-close-button { position: relative; top: auto; right: auto; z-index: 5; flex: 0 0 var(--privacy-close-size); width: var(--privacy-close-size); height: var(--privacy-close-size); min-width: var(--privacy-close-size); min-height: var(--privacy-close-size); margin: 0; touch-action: manipulation; }
-.privacy-content { display: block; flex: 1 1 0%; width: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 18px; border-radius: 12px; background: #f5faff; color: #17334a; font: var(--privacy-text-size)/1.65 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; touch-action: pan-y; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; user-select: text; -webkit-user-select: text; }
-.privacy-content h1 { margin: 0 0 16px; font-size: 22px; line-height: 1.3; }
-.privacy-content h2 { margin: 24px 0 12px; font-size: 18px; line-height: 1.35; letter-spacing: normal; text-shadow: none; }
+.privacy-header { flex: none; padding-bottom: 14px; }
+.privacy-header #privacy-title { margin: 0; text-align: center; font-weight: 900; font-size: clamp(18px, 5.2vw, 25px); line-height: 1.15; overflow-wrap: anywhere; }
+.privacy-content { display: block; flex: 1 1 0%; width: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: clamp(12px, 3.8vw, 20px); border-radius: 18px; background: #001c48d9; color: #f6fbff; border: 1px solid #6adfff99; font: var(--privacy-text-size)/1.65 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; touch-action: pan-y; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; user-select: text; -webkit-user-select: text; }
+.privacy-content h2 { color: #91ffea; margin: 24px 0 12px; font-size: 18px; line-height: 1.35; letter-spacing: normal; text-shadow: none; }
 .privacy-content p { margin: 0 0 16px; }
-.privacy-content .meta { color: #526c7e; }
+.privacy-content .meta { color: #b6eaff; border-bottom: 1px solid #60cfff55; padding-bottom: 14px; }
 /* Не оставляем transform/opacity compositor-слой над длинным прокручиваемым текстом. */
 .privacy-modal, .privacy-card { animation: none; }
 .language-settings-button { grid-template-columns: 26px minmax(0, 1fr) 24px; }
@@ -1084,24 +975,22 @@ button { font: inherit; }
 
 /* Выбор языка использует тот же лёгкий Liquid Glass без отдельной дизайн-системы. */
 .language-modal { z-index: 110; }
-.language-card { position: relative; width: min(100%, 350px); text-align: center; }
-.language-list { display: grid; gap: 9px; }
+.settings-modal.language-covered { visibility: hidden; }
+.language-modal .language-card {
+  position: relative; width: 100%; margin: auto; text-align: center;
+  padding: clamp(18px, 3.8vh, 36px) clamp(12px, 4vw, 22px);
+}
+.language-list { display: grid; gap: clamp(8px, 1.5vh, 14px); }
 .language-option {
-  display: flex;
   width: 100%;
-  min-height: 52px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 16px;
-  text-align: left;
+  min-height: clamp(46px, 7vh, 60px);
+  justify-content: center;
+  padding: 9px 6px;
+  text-align: center;
+  font-size: clamp(16px, 4.6vw, 21px);
+  letter-spacing: 0;
   text-transform: none;
 }
-.language-option.is-selected {
-  border-color: rgba(255,255,255,.56);
-  background-color: rgba(var(--ui-accent-rgb), .3);
-  box-shadow: inset 0 0 20px rgba(var(--ui-accent-rgb), .13), var(--glass-inner-highlight);
-}
-.language-option-mark { width: 22px; font-size: 17px; text-align: center; }
 
 /* Выбор миров */
 .worlds-modal { background: rgba(0, 10, 30, .24); }
@@ -1121,19 +1010,6 @@ button { font: inherit; }
 
 /* Атлас */
 .atlas-modal, .fish-detail-modal, .fish-unlock-modal { background: rgba(0, 10, 30, .22); }
-.atlas-card {
-  width: min(100%, 500px);
-  padding: 20px 14px 14px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 30px;
-  touch-action: pan-y;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-}
-.atlas-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; touch-action: pan-y; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.atlas-scroll::-webkit-scrollbar { display: none; }
 .atlas-card > #atlas-close-button { z-index: 5; width: 44px; height: 44px; min-width: 44px; min-height: 44px; touch-action: manipulation; }
 /* Одна стеклянная панель вместо цепочки fullscreen blur → panel blur → control blur. */
 .native-android .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1145,39 +1021,21 @@ button { font: inherit; }
 /* Во вложенных окнах не композируем скрытые родительские панели и их blur. */
 .native-android .is-settings-open #pause-modal,
 .native-android .is-settings-open #main-menu,
-.native-android .is-privacy-open #settings-modal,
+.is-privacy-open #settings-modal,
 .native-android .is-privacy-open #pause-modal,
 .native-android .is-privacy-open #main-menu { visibility: hidden; }
 .native-android .game-wrap.is-main-menu-open .water-rays,
 .native-android .game-wrap.is-main-menu-open .ambient-bubbles i { animation-play-state: paused; }
-.atlas-world-tabs { gap: 8px; }
-.atlas-world-tab { min-height: 44px; padding: 7px 9px; font-size: 10px; }
-.atlas-world-tab.is-selected { border-color: rgba(255,255,255,.5); background-color: rgba(var(--ui-accent-rgb), .28); }
-.atlas-grid { grid-auto-rows: minmax(118px, 1fr); gap: 8px; }
-.atlas-fish-card { min-height: 105px; padding: 8px; gap: 2px; border: 1px solid rgba(220,247,255,.2); border-radius: 20px; background: linear-gradient(180deg, rgba(204,241,255,.1), rgba(var(--ui-secondary-rgb), .07)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 5px 15px rgba(0,25,80,.08); animation: atlas-card-in var(--modal-open-duration) backwards ease; }
-.atlas-fish-card.is-locked { opacity: .54; }
-.atlas-fish-image-wrap { width: min(64px, 16vw); height: min(70px, 18vw); }
-.atlas-fish-image-wrap.has-character-glow { filter: drop-shadow(0 0 10px var(--character-glow-color)); }
-.atlas-fish-image { filter: drop-shadow(0 4px 7px rgba(0,30,75,.28)); }
-.atlas-fish-level { font-size: 7px; font-weight: 900; letter-spacing: .1em; opacity: .52; }
-.atlas-fish-card strong { font-size: clamp(12px, 3.6vw, 15px); }
-.atlas-fish-description { -webkit-line-clamp: 3; font-size: clamp(8px, 2.1vw, 10px); opacity: .76; }
-.fish-detail-card { width: min(100%, 380px); padding: 25px 22px 22px; border-radius: 32px; }
-.fish-detail-image.has-character-glow { filter: drop-shadow(0 0 18px var(--character-glow-color)) drop-shadow(0 12px 16px rgba(0,31,74,.28)); }
 
 /* Game Over */
-.new-record-badge { display: inline-flex; margin: -7px auto 15px; padding: 7px 12px; border-radius: var(--glass-radius-pill); color: #fff; font-size: 9px; font-weight: 900; letter-spacing: .12em; animation: record-badge-in 260ms ease both; }
-.new-record-badge[hidden] { display: none; }
 .results { gap: 9px; margin-bottom: 18px; }
 .results div { padding: 12px 8px; border: 1px solid rgba(220,247,255,.2); border-radius: 18px; background: linear-gradient(180deg, rgba(218,246,255,.12), rgba(var(--ui-secondary-rgb), .08)); box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
 
 @keyframes liquid-overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes liquid-modal-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
-@keyframes record-badge-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-button:not(:disabled):hover { transform: scale(var(--button-hover-scale)); filter: brightness(1.06); }
-  .atlas-fish-card.is-unlocked:hover { transform: scale(1.02); filter: brightness(1.06); }
 }
 
 @media (max-width: 360px) {
@@ -1211,7 +1069,7 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass-button, .glass-modal, .modal, .atlas-fish-card, .new-record-badge { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  .glass-button, .glass-modal, .modal, .atlas-fish-card { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }
 
 /* Home: a world is the start button. Scenic cards share the game's own art. */
@@ -1308,7 +1166,7 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
 }
 .home-world-card.world-turtle .home-world-copy { padding-top: 12px; }
 .home-world-card.world-jellyfish .home-world-portrait img { transform: translateY(-30%); }
-.settings-modal { padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
+.privacy-modal, .language-modal, .settings-modal { padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); overflow-y: auto; }
 .settings-card { width: 100%; padding-left: 20px; padding-right: 20px; margin: auto; }
 @media (max-height: 730px) {
   .main-menu-logo-title { margin-top: 4px; margin-bottom: 14px; }
@@ -1327,42 +1185,81 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
   .home-world-record { font-size: 11px; }
 }
 
-/* Pause: bottom sheet, one primary action and three thumb-sized tiles. */
+/* Pause: the portrait shares the menu renderer, independent of the frozen board. */
 .pause-modal {
-  align-items: end; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
-  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto; align-items: start; background: rgba(0, 15, 54, .38);
 }
 .pause-dialog-shell {
-  width: 100%; padding: 18px 20px 24px; border-radius: 32px;
+  width: 100%; margin: auto 0; padding-top: min(10vh, 85px);
   text-align: center; animation: pause-sheet-in .24s ease-out both;
 }
-.pause-sheet-highlight {
-  display: block; width: 44px; height: 5px; margin: 0 auto 18px;
-  border-radius: 10px; background: rgba(209,255,255,.55);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
+.pause-sea { position: relative; height: clamp(85px, 16vh, 150px); pointer-events: none; }
+#pause-portrait {
+  position: absolute; width: 64%; height: 150%; bottom: -34%; left: 18%;
+  display: grid; place-items: center;
 }
-.pause-game-title { margin: 0 0 22px; }
-.pause-menu-logo { width: min(60vw, 230px); max-width: 100%; }
-.pause-card { width: 100%; padding: 0; }
-.pause-continue { width: 100%; min-height: 64px; margin: 0 0 18px; padding: 12px; font-size: clamp(17px, 5vw, 23px); letter-spacing: 0; text-transform: none; }
-.pause-continue .ui-icon { width: 24px; height: 24px; fill: currentColor; stroke: none; }
-.pause-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#pause-portrait img { position: absolute; width: 94%; height: 94%; object-fit: contain; }
+#pause-portrait.has-mascot img { visibility: hidden; }
+.pause-sea i {
+  position: absolute; width: 18px; height: 18px; left: 14%; bottom: 28%;
+  border-radius: 50%; border: 1px solid #aafaff;
+  background: radial-gradient(circle at 30% 20%, white 5%, transparent 22%), radial-gradient(circle at 65% 95%, #69fcff, transparent 46%);
+  box-shadow: inset 0 0 5px #53dfff, 0 0 7px #24caff55;
+}
+.pause-sea i:nth-child(2) { left: 22%; bottom: 73%; zoom: .55; }
+.pause-sea i:nth-child(3) { left: 78%; bottom: 54%; zoom: 1.2; }
+.pause-sea i:nth-child(4) { left: 86%; bottom: 14%; zoom: .55; }
+.pause-sea i:nth-child(5) { left: 66%; bottom: 93%; zoom: .48; }
+.pause-card {
+  position: relative; width: 100%; overflow: hidden; isolation: isolate;
+  padding: 41px clamp(14px, 4.5vw, 24px) 20px; border-radius: 38px;
+  border: 1.5px solid #a2f6ff;
+  background: radial-gradient(ellipse 85% 22% at 50% 0, #52f2ff, transparent 100%),
+    linear-gradient(#008bbb 0%, #024680 22%, #012554f5 75%, #025794);
+  box-shadow: inset 0 2px 3px #fff, inset 0 0 18px #25eaffbb, 0 12px 36px #00123399, 0 0 12px #00cfff66;
+}
+.pause-card .glass-button {
+  letter-spacing: 0; text-transform: none; line-height: 1.15; white-space: normal;
+  border: 1px solid #6edaff; background: linear-gradient(#268eeb, #0654ac 54%, #0764bd);
+  box-shadow: inset 0 1px 2px #c9fcff, inset 0 -4px 10px #26adff85, 0 4px 9px #001a4f66;
+}
+.pause-card .glass-button::before { opacity: .42; }
+.privacy-card .settings-done-button, .language-card .settings-done-button,
+.settings-card .settings-done-button,
+.pause-card .pause-continue {
+  width: 100%; min-height: 68px; margin: 0 0 17px; padding: 10px;
+  color: #04265c; font-size: clamp(19px, 5.7vw, 26px); text-shadow: 0 1px 1px #fffa;
+  border: 2px solid #fff9a7; background: linear-gradient(#fffeb7, #ffea52 32%, #ffcc04 58%, #ffb700);
+  box-shadow: inset 0 2px 4px #fff, inset 0 -3px 6px #ffef57, 0 0 15px #ffd33688, 0 5px 12px #002254;
+}
+.pause-continue .ui-icon { width: 27px; height: 27px; fill: currentColor; stroke: none; }
+.pause-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pause-tile {
-  min-width: 0; min-height: 106px; padding: 14px 5px; border-radius: 22px;
-  display: flex; flex-direction: column; justify-content: center; gap: 12px;
-  font-size: clamp(10px, 2.8vw, 14px); font-weight: 900; line-height: 1.2;
-  letter-spacing: 0; text-transform: none; white-space: normal;
+  min-width: 0; min-height: 104px; padding: 12px 5px; border-radius: 22px;
+  flex-direction: column; gap: 8px; font-size: clamp(15px, 4vw, 19px);
 }
-.pause-tile .ui-icon { width: 30px; height: 30px; flex-shrink: 0; }
-.pause-tile span { max-width: 100%; overflow-wrap: anywhere; }
+.pause-icon { display: block; flex-shrink: 0; filter: drop-shadow(0 3px 3px #002c6680); }
+.pause-tile .pause-icon { width: clamp(36px, 10vw, 46px); aspect-ratio: 1; }
+.pause-tile span { max-width: 100%; overflow-wrap: anywhere; text-wrap: balance; }
+.pause-card .pause-restart {
+  width: 100%; margin-top: 13px; padding: 9px; min-height: 56px; border-radius: 20px;
+  font-size: clamp(16px, 4.6vw, 21px); background: linear-gradient(#247cca, #094889);
+}
+.pause-restart .pause-icon { width: 28px; height: 28px; }
 @keyframes pause-sheet-in { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-@media (max-height: 620px) {
-  .pause-dialog-shell { padding-top: 12px; padding-bottom: 16px; }
-  .pause-sheet-highlight { margin-bottom: 12px; }
-  .pause-menu-logo { width: min(54vw, 190px); }
-  .pause-game-title { margin-bottom: 16px; }
-  .pause-continue { min-height: 56px; margin-bottom: 12px; }
-  .pause-tile { min-height: 92px; gap: 8px; }
+@keyframes pause-bubble { to { transform: translateY(-12px); opacity: .65; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pause-sea i { animation: pause-bubble 2.4s ease-in-out infinite alternate; }
+  .pause-sea i:nth-child(even) { animation-delay: -1.6s; }
+  .pause-sea i:nth-child(3) { animation-delay: -.8s; }
+}
+@media (max-height: 650px) {
+  .pause-dialog-shell { padding-top: 26px; }
+  .pause-card { padding: 30px 12px 14px; }
+  .pause-card .pause-continue { min-height: 56px; margin-bottom: 12px; }
+  .pause-tile { min-height: 84px; padding-block: 8px; gap: 4px; }
+  .pause-card .pause-restart { min-height: 48px; margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .pause-dialog-shell { animation: none; } }
 
@@ -1405,4 +1302,346 @@ html[lang='pt-BR'] .world-card .modal-button { white-space: normal; }
 .home-world-card.world-turtle { border-color: rgba(203,255,225,.84); }
 .home-world-card::after {
   background: linear-gradient(180deg, rgba(240,255,255,.16), transparent 22%), linear-gradient(90deg, transparent 25%, rgba(0,30,61,.19) 62%, rgba(0,24,51,.1));
+}
+
+/* Deep ocean gameplay. Keep the menu scenery independent of the playfield. */
+#fish-detail-modal[data-world="fugu"],
+#atlas-modal[data-world="fugu"],
+.game-wrap.world-fugu {
+  background: linear-gradient(180deg, #001536a6, transparent 12%, #001d3e40 85%, #0010276b),
+    #003573 url('../assets/backgrounds/fugu_back/deep-blue.png') center / 100% 100% no-repeat;
+}
+.game-wrap.world-fugu .water-rays { display: none; }
+.hud {
+  display: grid; grid-template-columns: 1fr 1fr 1.1fr 44px;
+  gap: 0; padding: 1px 2px 1px 5px;
+  border-radius: 28px; border: 1px solid rgba(var(--ui-accent-rgb),.85);
+  background: linear-gradient(180deg, #073b6dda, #00183eee);
+  box-shadow: inset 0 2px 9px #44cbff52, 0 3px 12px #001c4999;
+}
+.hud .hud-stat {
+  justify-content: center; padding: 0; gap: 4px; height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.hud .hud-stat + .hud-stat { border-left: 1px solid rgba(var(--ui-accent-rgb),.65); }
+.hud .hud-label { font-size: clamp(11px,3.3vw,15px); letter-spacing: 0; opacity: 1; }
+.hud-stat:not(.next-bubble) .hud-label {
+  position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+}
+.hud .score-bubble strong { font-size: clamp(17px,5.2vw,25px); }
+.hud .best-bubble strong { font-size: clamp(13px,3.8vw,19px); }
+.hud-cup { width: clamp(17px,5.5vw,25px); flex-shrink: 0; }
+.hud .pause-button {
+  width: 44px; height: 44px; background: radial-gradient(circle at 50% 80%,#052053,#095384);
+  border-color: #48deff99; box-shadow: inset 0 1px 6px #4bdcff55;
+}
+.hud .pause-button::before { display: none; }
+.progression { gap: clamp(3px,1vw,6px); }
+.progress-slot::before {
+  content: ''; position: absolute; left: 80%; width: 45%; height: 2px;
+  background: #64d5ff91; box-shadow: 0 0 5px #009aff;
+}
+.progress-slot:last-child::before { display: none; }
+.progress-slot.is-unlocked::before { background: #98fcff; box-shadow: 0 0 7px 1px #17dfff; }
+/* Keep unlock bubbles absolutely positioned, outside the slot's grid flow. */
+.progress-slot > :is(.progress-fish, .progress-fallback) { position: relative; }
+.progress-slot:not(.is-unlocked) > * { visibility: hidden; }
+.progress-slot:not(.is-unlocked)::after {
+  content: ''; position: absolute; width: 48%; height: 48%;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3' fill='none' stroke='%23dafaff' stroke-width='3'/%3E%3Crect x='4' y='10' width='16' height='12' rx='3' fill='%23dafaff'/%3E%3Cpath d='M12 14v4' stroke='%2308335a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E");
+  opacity: .66;
+}
+.progress-slot.is-unlocked + .progress-slot:not(.is-unlocked)::after { opacity: 1; }
+@media (max-width: 360px) {
+  .hud .next-fruit { flex-basis: 23px; width: 23px; height: 23px; }
+  .hud .hud-stat { gap: 2px; }
+}
+
+/* Coral reef settings */
+.privacy-modal, .language-modal, .settings-modal { align-items: start; background: #00133899; }
+.settings-modal .settings-card {
+  --reef-gap: clamp(10px, 1.8vh, 17px);
+  padding: clamp(18px, 3.8vh, 36px) clamp(12px, 4vw, 22px) clamp(48px, 9vh, 88px);
+  --panel-art: url('../assets/backgrounds/turtle_back/bottom_seabed.png');
+}
+.privacy-modal .privacy-card, .language-modal .language-card, .settings-modal .settings-card {
+  border: 1px solid #83eaff;
+  border-radius: 36px;
+  background: var(--panel-art, none) center bottom / 100% auto no-repeat,
+    radial-gradient(ellipse at 50% 0, #1198dc, transparent 48%),
+    linear-gradient(#0464a8, #012558 65%, #035693);
+  box-shadow: inset 0 2px 3px #f0ffff, inset 0 0 22px #18bcff, 0 16px 46px #00102c99;
+}
+.privacy-card::before, .language-card::before, .language-option::before, .settings-card::before { display: none; }
+.language-card #language-title,
+.settings-card #settings-title { margin: 0 0 clamp(16px, 3vh, 30px); font-weight: 900; }
+.settings-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--reef-gap); }
+.settings-card .settings-option { grid-column: 1 / -1; min-height: 64px; }
+.language-option, .settings-card .settings-option {
+  border-radius: 22px;
+  border: 1px solid #67eaff; background: linear-gradient(#208fec, #0755aa 56%, #0567bb);
+  box-shadow: inset 0 1px 3px #d2ffff, inset 0 -3px 12px #00d9ff7a, 0 4px 10px #00143366;
+}
+.language-option.is-selected {
+  color: #04265c; text-shadow: none; border-color: #b4ffef;
+  background: linear-gradient(#aaffed, #37fac2 48%, #00dba6);
+  box-shadow: inset 0 2px 4px white, 0 0 14px #00f5bf77;
+}
+.privacy-card .settings-done-button, .language-card .settings-done-button {
+  margin: clamp(16px, 3vh, 28px) 0 0; min-height: clamp(50px, 7vh, 60px);
+  letter-spacing: 0; text-transform: none;
+}
+.settings-option::before { display: none; }
+.settings-card .sound-toggle-button {
+  grid-column: auto; display: flex; flex-direction: column; padding: 5px 4px 13px;
+  gap: 5px; text-align: center; justify-content: flex-start;
+}
+.settings-card .settings-option .settings-option-copy { opacity: 1; }
+.settings-card .settings-option-copy strong {
+  font-size: clamp(14px, 4.1vw, 19px); line-height: 1.15; font-weight: 900; letter-spacing: 0;
+}
+.settings-card .settings-option-copy small { color: #b6eaff; opacity: 1; font-size: 13px; }
+.settings-card .game-toggle { margin-top: auto; background: #0a3267; border-color: #87c6ff; }
+.settings-card [aria-pressed='true'] .game-toggle { background: linear-gradient(#60ffbd, #00c6ad); border-color: #9fffdc; }
+.reef-icon {
+  display: block; width: clamp(65px, 10vh, 94px); aspect-ratio: 1;
+  background: url('../assets/branding/settings-icons.png') 0 0 / 200% 200% no-repeat;
+  pointer-events: none;
+}
+.sound-toggle-button .reef-icon { margin-bottom: -10px; }
+.ambient-toggle-button .reef-icon { background-position: right top; }
+.sound-toggle-button .settings-option-copy { margin-bottom: 5px; }
+.settings-card #atlas-button {
+  grid-template-columns: 29% minmax(0, 1fr) 24% 18px; padding: 0 9px 0 3px; gap: 0;
+  background: radial-gradient(ellipse at 20% 60%, #8a82e0aa, transparent 45%),
+    url('../assets/backgrounds/jellyfish_back/bottom_seabed.png') center 80% / cover, linear-gradient(#006bd0, #271d80);
+}
+#atlas-button strong { font-size: clamp(17px, 4.9vw, 23px); }
+#atlas-button .settings-option-copy { align-items: center; text-align: center; }
+#atlas-button .reef-icon { width: 100%; max-width: 108px; }
+.reef-book { background-position: left bottom; }
+.reef-jelly { background-position: right bottom; }
+.language-settings-button .sound-toggle-icon { width: 27px; height: 27px; }
+.settings-card .privacy-link-button { margin: 4px 0; font-size: clamp(12px, 3.4vw, 15px); }
+.settings-card .settings-done-button { margin: 0; min-height: 58px; text-transform: none; letter-spacing: 0; }
+@media (max-height: 680px) {
+  .settings-modal .settings-card { padding-block: 15px 40px; }
+  .settings-card #settings-title { margin-bottom: 12px; font-size: 24px; }
+  .settings-card .settings-option { min-height: 54px; }
+  .settings-card .sound-toggle-button { padding-block: 0 8px; }
+  .sound-toggle-button .reef-icon { width: 57px; }
+  #atlas-button .reef-icon { max-width: 68px; }
+  .settings-card .settings-done-button { min-height: 50px; }
+  .settings-card .privacy-link-button { margin: 0; }
+}
+
+/* Living aquarium */
+#atlas-modal {
+  padding: max(14px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0,1fr);
+  --lagoon: #29dcff;
+}
+#atlas-modal[data-world="jellyfish"] { --lagoon: #c18aff; }
+#atlas-modal[data-world="turtle"] { --lagoon: #58ffac; }
+#fish-detail-modal[data-world="jellyfish"]::before,
+#atlas-modal[data-world="jellyfish"]::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--seabed) center bottom / 100% auto no-repeat;
+}
+#atlas-modal.is-complete { --lagoon: #ffda4a; }
+#fish-detail-modal.is-complete::after,
+#atlas-modal.is-complete::after {
+  content: ''; position: absolute; inset: 6px; border-radius: 26px; pointer-events: none;
+  border: 2px solid #ffe27d; box-shadow: inset 0 0 12px #ffc23499, 0 0 5px #ffae00;
+}
+.atlas-card { width: 100%; height: 100%; position: relative; text-align: center; }
+.atlas-scroll { height: 100%; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; }
+.atlas-card #atlas-close-button { position: absolute; right: 0; top: 0; }
+.atlas-card #atlas-title {
+  margin: 0; padding: 0 43px 0 0; min-height: 46px; display: grid; place-items: center;
+  font-size: clamp(18px, 6vw, 29px); line-height: 1.1; font-weight: 900; text-shadow: 0 2px 6px #002552;
+}
+.atlas-world-tabs { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; margin: clamp(6px, 2vh, 20px) 0 10px; }
+.atlas-world-tabs button { font: bold 34px/1 Arial; padding: 0 0 5px; letter-spacing: 0; }
+#atlas-world, .atlas-progress, .atlas-world-tabs button {
+  background: linear-gradient(#348ad8aa,#032557dd); border: 1px solid #9deeff; border-radius: 30px;
+  box-shadow: inset 0 2px 7px #94faff77, 0 3px 8px #001c4755;
+}
+#atlas-world { min-height: 44px; display: grid; place-items: center; font-size: clamp(14px,4.4vw,21px); font-weight: 900; }
+.atlas-progress { display: flex; align-items: center; padding: 3px 10px 3px 4px; gap: 10px; font-size: 14px; }
+#atlas-meter { appearance: none; -webkit-appearance: none; background: #001c4a99; height: 14px; border: 0; border-radius: 14px; overflow: hidden; flex: 1; width: 0; }
+#atlas-meter::-webkit-progress-bar { background: transparent; }
+#atlas-meter::-webkit-progress-value { background: var(--lagoon); border-radius: 14px; box-shadow: inset 0 2px 4px white, inset 0 -3px 4px #00587855; }
+#atlas-meter::-moz-progress-bar { background: var(--lagoon); }
+.atlas-stage { position: relative; flex: 1; min-height: 285px; max-height: min(135vw, 68vh); margin: 0 0 auto; }
+.atlas-grid { height: 100%; display: grid; grid-template: repeat(3,minmax(0,1fr)) / repeat(3,minmax(0,1fr)); gap: 4px; }
+.atlas-fish-card {
+  container-type: size;
+  background: transparent; border: 0; color: white; padding: 0; min-width: 0; min-height: 0;
+  display: grid; grid-template-rows: minmax(0,1fr) 26px; align-content: center; justify-items: center;
+  font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.atlas-fish-card strong {
+  /* Match the portrait's width-limited scale on tall screens. */
+  --portrait-height: min(100cqh - 26px, 31vw);
+  transform: translateY(-4px);
+  transform: translateY(calc(-3px - max(0px, (var(--portrait-height) - 100cqw) * .5)));
+  max-width: 100%; font-size: clamp(11px,3.35vw,16px); line-height: 1.1; font-weight: 900;
+  background: #001a43b8; padding: 4px 6px; border: 1px solid #92e8ff66; border-radius: 20px; align-self: center;
+}
+.atlas-grid[data-world="jellyfish"] strong {
+  transform: translateY(calc(-2px - max(0px, (var(--portrait-height) - 100cqw) * .34)));
+}
+.atlas-fish-image-wrap { position: relative; align-self: end; width: 100%; height: 100%; max-height: 31vw; }
+.atlas-fish-image { width: 100%; height: 100%; object-fit: contain; display: block; }
+.atlas-fish-card.is-locked { cursor: default; opacity: 1; }
+.atlas-fish-card.is-locked .atlas-fish-image-wrap { transform: scale(.88); }
+.atlas-fish-card.is-locked strong { display: none; }
+.is-locked .atlas-fish-image { filter: brightness(0) saturate(100%) invert(9%) sepia(65%) saturate(1300%) hue-rotate(174deg) drop-shadow(0 0 2px #69eaff) drop-shadow(0 0 4px #10bdff); }
+.is-locked .atlas-fish-image-wrap::after {
+  content: '?'; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: clamp(23px,7vw,34px); font-weight: 900; color: #87eaff;
+}
+.atlas-fish-image-wrap.has-live-preview img { visibility: hidden; }
+.atlas-fish-card:active:not(:disabled) strong { background: #007eaa; }
+.atlas-fish-card:focus-visible { outline: 2px solid white; border-radius: 15px; }
+
+#fish-detail-modal {
+  padding: max(20px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  overflow-y: auto; align-items: start; touch-action: pan-y;
+}
+.fish-detail-card {
+  position: relative; width: 100%; margin: auto; display: flex; flex-direction: column;
+  text-align: center; align-items: center; color: white; text-shadow: 0 2px 6px #001c46;
+}
+.fish-detail-card button:not(#fish-detail-close-button) {
+  position: absolute; width: 44px; height: 44px; padding: 0; display: grid; place-items: center;
+  color: white; border: 1px solid #a6eaff; background: linear-gradient(#409ee7bb,#03306eaa); z-index: 4;
+}
+.fish-detail-card button svg {
+  display: block; width: 24px; height: 24px; fill: none; stroke: currentColor;
+  stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
+}
+#detail-dismiss { top: 0; right: 0; }
+#fish-detail-level {
+  padding: 5px 16px; margin: 6px 0 8px; border: 1px solid #7aeaff; border-radius: 30px;
+  background: #012759aa; font-weight: 900; box-shadow: inset 0 1px 5px #57dfff88;
+}
+.is-complete #fish-detail-level { color: #ffe785; border-color: #ffda51; }
+#fish-detail-name, #fish-detail-character, #fish-detail-description { width: 100%; }
+#fish-detail-name { margin: 0; font-size: clamp(29px, 9.5vw, 48px); font-weight: 900; line-height: 1.1; }
+.detail-stage {
+  width: 100%; height: clamp(160px, 38vh, 410px); position: relative;
+  display: grid; align-items: center; touch-action: pan-y; user-select: none;
+  background: radial-gradient(ellipse closest-side, #16dbff59, transparent);
+}
+.fish-detail-card .detail-stage button[hidden] { display: none; }
+.detail-stage button:last-of-type { right: 0; }
+#detail-portrait { position: absolute; inset: 0 34px; }
+#fish-detail-image { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+#detail-portrait.has-live-preview img { visibility: hidden; }
+.portrait-bubble {
+  position: absolute; bottom: 8%; width: 14px; height: 14px; border-radius: 50%; pointer-events: none;
+  border: 1px solid #caffff; box-shadow: inset 2px 3px 4px #80faff; z-index: 3;
+}
+#fish-detail-character {
+  margin: 0; height: 2.5em; line-height: 1.2; font-size: clamp(18px, 5.3vw, 25px);
+  font-weight: 900; color: #93ffdd; overflow-y: auto;
+}
+#fish-detail-description {
+  margin: 0; max-width: 34ch; font-size: clamp(16px,4.6vw,21px); line-height: 1.4;
+  height: 7em; overflow-y: auto;
+  font-weight: 750; text-wrap: balance; text-shadow: 0 2px 4px #001434, 0 0 10px #001434;
+}
+#fish-detail-close-button {
+  margin: clamp(10px,2vh,20px) 0 0; width: min(100%,300px); min-height: 56px;
+  background: linear-gradient(#9afff3,#17e8d2 46%,#00bed6);
+  color: #002d58; text-shadow: none; font-size: 20px; letter-spacing: 0; text-transform: none;
+  border: 1px solid #adffff; box-shadow: inset 0 2px 4px white, 0 0 16px #00e9ff66;
+}
+@media (max-height: 650px) {
+  .detail-stage { height: 31vh; min-height: 145px; }
+  #fish-detail-close-button { margin-top: 16px; min-height: 48px; }
+}
+
+@media (max-height: 640px) {
+  .atlas-world-tabs { margin: 3px 0 6px; }
+  .atlas-stage { margin: 4px 0; }
+}
+
+/* End of round */
+#game-over {
+  padding: max(14px, env(safe-area-inset-top)) 20px max(14px, env(safe-area-inset-bottom));
+  background: #00143899; overflow-y: auto; align-items: start;
+}
+#game-over .game-over-card {
+  margin: auto; width: 100%; text-align: center;
+  padding: clamp(18px, 4vh, 36px) clamp(13px, 4vw, 22px) 20px;
+  background: radial-gradient(ellipse at 50% 0, #1aaff5, transparent 53%), linear-gradient(#0954a2, #032359 70%, #064887);
+  border: 1px solid #83eaff; border-radius: 34px;
+  box-shadow: inset 0 2px 3px #f0ffff, inset 0 0 20px #18bcff99, 0 16px 46px #00102c99;
+}
+.game-over-card::before { display: none; }
+#results-title {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 900; margin: 0 0 18px; color: white; line-height: 1.15;
+}
+#results-title svg { display: none; width: 1.15em; height: 1.15em; flex-shrink: 0; }
+.is-record #results-title {
+  color: #ffe373; font-size: clamp(20px, 6.4vw, 30px);
+  text-shadow: 0 2px 4px #004880, 0 0 14px #ffbc3388;
+}
+.is-record #results-title svg { display: block; }
+.round-score { font-size: 16px; font-weight: 800; color: #b7eeff; }
+#final-score {
+  display: block; color: white; font-size: clamp(40px, 12vw, 64px);
+  font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 0 #0451a0, 0 0 18px #3defff88;
+}
+.game-over-card .results { margin: 18px 0 20px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.game-over-card .results div { padding: 11px 3px; background: #001f5377; }
+.game-over-card .results span {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: clamp(12px, 3.5vw, 16px); min-height: 26px; letter-spacing: 0; opacity: 1;
+}
+.results svg { width: 24px; height: 24px; }
+.game-over-card .results strong { font-weight: 900; margin-top: 5px; font-size: clamp(19px, 5.8vw, 28px); }
+#best-score { color: #ffdd62; }
+.game-over-card .modal-button { text-transform: none; letter-spacing: 0; font-size: 18px; }
+#restart-button {
+  margin: 0; min-height: 62px; font-size: 22px; color: #002950; text-shadow: none;
+  border: 1px solid #b4ffff; background: linear-gradient(#98fff3, #11f2d5 45%, #00cbd4);
+  box-shadow: inset 0 2px 4px white, inset 0 -3px 7px #00a7bd, 0 0 18px #01f9f766;
+}
+#game-over-menu-button { background: #144e89aa; border-color: #9adeff66; box-shadow: none; }
+#game-over-menu-button::before { display: none; }
+.record-bubbles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3;
+  --bubble-mask: linear-gradient(90deg, black 7%, transparent 25% 75%, black 93%), linear-gradient(black, transparent 26% 74%, black);
+  -webkit-mask-image: var(--bubble-mask);
+  mask-image: var(--bubble-mask);
+}
+.record-bubbles i {
+  position: absolute; top: 100%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #adfaff;
+  background: radial-gradient(circle at 30% 20%, white 5%, transparent 21%), radial-gradient(circle at 65% 95%, #69fcff, transparent 44%);
+  box-shadow: inset 0 0 5px #53dfff, 0 0 6px #24caff66;
+  animation: record-rise 1.95s ease-out both;
+}
+.record-bubbles i:nth-child(odd) { filter: hue-rotate(230deg); animation-duration: 2.4s; }
+@keyframes record-rise {
+  from { transform: translate(-15px,0) scale(.5); opacity: 0; }
+  18% { opacity: .88; }
+  to { transform: translate(15px,-105vh) scale(1.15); opacity: 0; }
+}
+@media (max-height: 620px) {
+  .game-over-card .results { margin: 10px 0 14px; }
+  #restart-button { min-height: 54px; }
+}
+
+.privacy-modal .privacy-card {
+  width: 100%; margin: auto; max-height: 100%; padding: 20px clamp(12px, 4vw, 22px);
+}
+.privacy-card .settings-done-button { flex: none; margin-top: 16px; }
+@media (max-height: 650px) {
+  .privacy-modal .privacy-card { height: 100%; padding-block: 14px; }
+  .privacy-card .settings-done-button { margin-top: 10px; }
 }

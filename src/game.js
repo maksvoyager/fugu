@@ -143,7 +143,7 @@ const SHARK_CONFIG = Object.freeze({
 
 const ATLAS_CONFIG = Object.freeze({
   lockedDescription: '',
-  unlockDismissDelay: 1500,
+  unlockDismissDelay: 550,
   unlockAutoCloseDelay: 3000,
 });
 
@@ -290,14 +290,12 @@ const TIMING_CONFIG = Object.freeze({
 const EFFECTS_CONFIG = Object.freeze({
   mergeVelocityRetentionX: 0.45,
   mergeMinimumRiseVelocity: -0.8,
-  mergeBounceStartScale: 0.72,
-  mergeBounceDuration: 250,
-  ringRadius: 18,
-  ringStrokeWidth: 4,
-  ringColor: 0xd9faff,
+  mergeCollapseDuration: 110,
+  mergeBounceStartScale: 0.32,
+  mergeBounceDuration: 340,
+  ringStrokeWidth: 2,
   ringAlpha: 0.85,
   ringDepth: 9,
-  ringEndScale: 3.2,
   ringDuration: 420,
   mergeBubbleCount: 10,
   mergeBubbleMinRadius: 3,
@@ -312,9 +310,9 @@ const EFFECTS_CONFIG = Object.freeze({
   mergeBubbleMaxDuration: 460,
   pointsOffsetY: 20,
   pointsEndOffsetY: 76,
-  pointsFontSize: 22,
+  pointsFontSize: 26,
   pointsDepth: 11,
-  pointsDuration: 650,
+  pointsDuration: 860,
   pointsShadowOffsetY: 3,
   pointsShadowBlur: 6,
   pointsShadowColor: '#00699b',
@@ -496,18 +494,27 @@ const ui = {
   pauseWorldsButton: document.querySelector('#pause-worlds-button'),
   gameOver: document.querySelector('#game-over'),
   finalScore: document.querySelector('#final-score'),
+  roundLevel: document.querySelector('#round-level'),
+  recordBubbles: document.querySelector('.record-bubbles'),
   bestScore: document.querySelector('#best-score'),
-  newRecordBadge: document.querySelector('#new-record-badge'),
+  resultsTitle: document.querySelector('#results-title span'),
   restartButton: document.querySelector('#restart-button'),
   gameOverMenuButton: document.querySelector('#game-over-menu-button'),
   progression: progressionElement,
   progressSlots: [...progressionElement.querySelectorAll('.progress-slot')],
   atlasModal: document.querySelector('#atlas-modal'),
+  atlasStage: document.querySelector('.atlas-stage'),
+  atlasWorld: document.querySelector('#atlas-world'),
+  atlasCount: document.querySelector('#atlas-count'),
+  atlasMeter: document.querySelector('#atlas-meter'),
   atlasGrid: document.querySelector('#atlas-grid'),
   atlasWorldTabs: document.querySelector('#atlas-world-tabs'),
   atlasCloseButton: document.querySelector('#atlas-close-button'),
   fishDetailModal: document.querySelector('#fish-detail-modal'),
   fishDetailImage: document.querySelector('#fish-detail-image'),
+  detailPortrait: document.querySelector('#detail-portrait'),
+  detailStage: document.querySelector('.detail-stage'),
+  detailArrows: document.querySelectorAll('.detail-stage [data-direction]'),
   fishDetailLevel: document.querySelector('#fish-detail-level'),
   fishDetailName: document.querySelector('#fish-detail-name'),
   fishDetailCharacter: document.querySelector('#fish-detail-character'),
@@ -516,14 +523,15 @@ const ui = {
   fishUnlockModal: document.querySelector('#fish-unlock-modal'),
   fishUnlockImage: document.querySelector('#fish-unlock-image'),
   fishUnlockName: document.querySelector('#fish-unlock-name'),
-  fishUnlockDescription: document.querySelector('#fish-unlock-description'),
+  fishUnlockLevel: document.querySelector('#fish-unlock-level'),
+  unlockPortrait: document.querySelector('#unlock-portrait'),
 };
 
 const warnedProgressAssets = new Set();
 const warnedAtlasAssets = new Set();
 // DOM атласа живёт между restart сцены; обработчики делегированы общим контейнерам.
 const atlasViewCache = new Map();
-const atlasTabCache = new Map();
+
 // Два ближайших PNG: прогреваем DOM decode, не держим вторую коллекцию текстур.
 const preparedUnlockImages = new Map();
 function prepareUnlockImage(path) {
@@ -637,6 +645,7 @@ class FruitScene extends Phaser.Scene {
     super('FruitScene');
     this.world = activeWorld;
     this.atlasWorldId = activeWorldId;
+    this.mergeTweens = new Set();
     this.fruits = new Map();
     this.dangerSince = new Map();
     this.touchingSurface = new Set();
@@ -710,7 +719,7 @@ class FruitScene extends Phaser.Scene {
         this.load.image(config.winkTextureKey, config.winkTexturePath);
       }
     });
-    this.load.image(activeWorld.backgrounds.seabedKey, activeWorld.backgrounds.seabedPath);
+    if (activeWorld.id === 'jellyfish') this.load.image(activeWorld.backgrounds.seabedKey, activeWorld.backgrounds.seabedPath);
     activeWorld.backgroundEvents.forEach((variant) => {
       this.load.image(variant.textureKey, variant.texturePath);
     });
@@ -755,6 +764,8 @@ class FruitScene extends Phaser.Scene {
     this.unlockCanDismissAt = 0;
     this.score = 0;
     this.bestScore = readBestScore();
+    this.roundBestAtStart = this.bestScore;
+    this.roundLevel = 0;
     this.currentFruit = null;
     this.canDrop = false;
     this.controlState = CONTROL_STATES.RELEASED;
@@ -807,7 +818,7 @@ class FruitScene extends Phaser.Scene {
     this.atlasPrepareFrame = window.requestAnimationFrame(() => {
       if (this.isMainMenuOpen && ui.atlasModal.hidden) this.renderAtlas();
     });
-    this.unlockRevealRevision = (this.unlockRevealRevision || 0) + 1;
+    this.unlockStartedAt = null;
     if (FRUITS[1]) void prepareUnlockImage(FRUITS[1].texturePath);
     this.createBackdrop();
     this.startSharkCycle();
@@ -824,9 +835,14 @@ class FruitScene extends Phaser.Scene {
     window.addEventListener('touchcancel', this.handlePointerCancel, { passive: false });
     window.addEventListener('blur', this.handleWindowBlur);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.cancelAnimationFrame(this.resultFrame);
+      ui.recordBubbles.replaceChildren();
+      this.mergeTweens.clear();
+      this.scorePulse?.cancel();
+      this.scorePulse = null;
       pausedRenderer.cancelPending();
       window.cancelAnimationFrame(this.atlasPrepareFrame);
-      this.unlockRevealRevision += 1;
+      if (this.unlockStartedAt !== null) this.closeFishUnlock(true);
       this.disposeWorldCharacterEffectsForShutdown();
       this.waterSurface?.destroy();
       this.waterSurface = null;
@@ -1316,20 +1332,21 @@ class FruitScene extends Phaser.Scene {
     const atlasWorld = WORLDS[this.atlasWorldId] || this.world;
     const atlasCollection = readCollectionLevels(atlasWorld);
 
-    Object.values(WORLDS).forEach((world) => {
-      let tab = atlasTabCache.get(world.id);
-      if (!tab) {
-        tab = document.createElement('button');
-        tab.type = 'button';
-        tab.className = 'atlas-world-tab glass glass-button glass-button-tertiary';
-        tab.dataset.world = world.id;
-        atlasTabCache.set(world.id, tab);
-        ui.atlasWorldTabs.appendChild(tab);
-      }
-      tab.classList.toggle('is-selected', world.id === atlasWorld.id);
-      const label = worldName(world);
-      if (tab.textContent !== label) tab.textContent = label;
-    });
+    const worlds = Object.values(WORLDS);
+    ui.atlasWorld.textContent = worldName(atlasWorld);
+    for (const arrow of ui.atlasWorldTabs.children) {
+      if (!arrow.dataset.step) continue;
+      const index = (worlds.indexOf(atlasWorld) + Number(arrow.dataset.step) + worlds.length) % worlds.length;
+      arrow.dataset.world = worlds[index].id;
+      arrow.setAttribute('aria-label', worldName(worlds[index]));
+    }
+    const total = atlasWorld.characters.length;
+    ui.atlasMeter.max = total;
+    ui.atlasMeter.value = atlasCollection.size;
+    ui.atlasCount.textContent = atlasCollection.size + ' / ' + total;
+    ui.atlasModal.classList.toggle('is-complete', atlasCollection.size === total);
+    ui.atlasModal.dataset.world = atlasWorld.id;
+    ui.atlasModal.style.setProperty('--seabed', 'url("' + new URL(atlasWorld.backgrounds.seabedPath, document.baseURI).href + '")');
 
     let view = atlasViewCache.get(atlasWorld.id);
     if (!view) {
@@ -1352,12 +1369,8 @@ class FruitScene extends Phaser.Scene {
         image.decoding = 'async';
         imageWrap.appendChild(image);
         const name = document.createElement('strong');
-        const description = document.createElement('span');
-        description.className = 'atlas-fish-description';
-        const level = document.createElement('span');
-        level.className = 'atlas-fish-level';
-        card.append(imageWrap, level, name, description);
-        row = { card, imageWrap, image, name, description, level, signature: null };
+        card.append(imageWrap, name);
+        row = { card, imageWrap, image, name, signature: null };
         view.rows[levelIndex] = row;
         view.nodes.push(card);
       }
@@ -1365,7 +1378,7 @@ class FruitScene extends Phaser.Scene {
       const signature = `${getLocale()}:${isUnlocked}`;
       if (row.signature === signature) return;
       row.signature = signature;
-      const { card, imageWrap, image, name, description, level } = row;
+      const { card, imageWrap, image, name } = row;
       card.classList.toggle('is-unlocked', isUnlocked);
       card.classList.toggle('is-locked', !isUnlocked);
       card.disabled = !isUnlocked;
@@ -1377,15 +1390,13 @@ class FruitScene extends Phaser.Scene {
           : t('a11y.atlasLockedCard', { level: fishData.level }),
       );
 
-      const imagePath = isUnlocked ? fishData.texturePath : atlasWorld.lockedTexturePath;
+      const imagePath = fishData.texturePath;
       const alt = isUnlocked ? characterName(fishData) : t('a11y.lockedCharacterImage', { level: fishData.level });
       if (row.imagePath !== imagePath) {
         row.imagePath = imagePath;
         this.configureAtlasImage(image, imagePath, atlasWorld.lockedTexturePath, alt);
       } else image.alt = alt;
-      name.textContent = isUnlocked ? characterName(fishData) : t('atlas.lockedName');
-      description.textContent = isUnlocked ? characterDescription(fishData) : ATLAS_CONFIG.lockedDescription;
-      level.textContent = t('atlas.level', { level: fishData.level });
+      name.textContent = isUnlocked ? characterName(fishData) : '';
       imageWrap.classList.toggle('has-character-glow', Boolean(isUnlocked && fishData.glowColor));
       if (isUnlocked && fishData.glowColor) {
         imageWrap.classList.add('has-character-glow');
@@ -1397,6 +1408,7 @@ class FruitScene extends Phaser.Scene {
       ui.atlasGrid.replaceChildren(...view.nodes);
       ui.atlasGrid.dataset.world = atlasWorld.id;
     }
+    if (!ui.atlasModal.hidden) menuWorldPreviews.showAtlas(ui.atlasStage, atlasWorld, view.rows);
   }
 
   openAtlas() {
@@ -1411,14 +1423,17 @@ class FruitScene extends Phaser.Scene {
       this.setWorldCharacterAnimationsPaused(true);
       this.setSharkPaused(true);
     }
-    this.renderAtlas();
     ui.gameWrap.classList.add('is-atlas-open');
     ui.atlasModal.hidden = false;
+    this.renderAtlas();
   }
 
   closeAtlas() {
     if (ui.atlasModal.hidden) return;
     ui.fishDetailModal.hidden = true;
+    menuWorldPreviews.hide();
+    menuWorldPreviews.mount(ui.pauseModal.hidden ? ui.mainMenu.querySelector('.main-menu-card')
+      : document.querySelector('#pause-portrait'), ui.pauseModal.hidden ? null : activeWorld);
     ui.atlasModal.hidden = true;
     ui.gameWrap.classList.remove('is-atlas-open');
     this.playSound('button');
@@ -1454,27 +1469,40 @@ class FruitScene extends Phaser.Scene {
     ui.fishDetailDescription.textContent = characterDescription(fishData);
     ui.fishDetailModal.dataset.level = String(levelIndex);
     ui.fishDetailModal.dataset.world = atlasWorld.id;
-    ui.fishDetailImage.classList.toggle('has-character-glow', Boolean(fishData.glowColor));
-    if (fishData.glowColor) ui.fishDetailImage.style.setProperty('--character-glow-color', fishData.glowColor);
+    const levels = atlasWorld.characters.map((_, i) => i).filter(i => atlasCollection.has(i));
+    for (const arrow of ui.detailArrows) {
+      const next = levels[(levels.indexOf(levelIndex) + Number(arrow.dataset.direction) + levels.length) % levels.length];
+      arrow.hidden = levels.length < 2;
+      arrow.dataset.index = String(next);
+      arrow.setAttribute('aria-label', characterName(atlasWorld.characters[next]));
+    }
+    ui.fishDetailModal.style.setProperty('--seabed', ui.atlasModal.style.getPropertyValue('--seabed'));
+    ui.fishDetailModal.classList.toggle('is-complete', levels.length === atlasWorld.characters.length);
+    ui.atlasModal.inert = true;
     ui.fishDetailModal.hidden = false;
+    ui.fishDetailModal.scrollTop = 0;
+    ui.fishDetailCharacter.scrollTop = 0;
+    ui.fishDetailDescription.scrollTop = 0;
+    menuWorldPreviews.focusAtlas(ui.detailPortrait, levelIndex);
   }
 
   closeFishDetail() {
     if (ui.fishDetailModal.hidden) return;
     this.playSound('button');
     ui.fishDetailModal.hidden = true;
+    ui.atlasModal.inert = false;
+    menuWorldPreviews.focusAtlas(ui.atlasStage, null);
   }
 
-  async showFishUnlock(levelIndex) {
+  showFishUnlock(levelIndex) {
     const fishData = FISH_DATA[levelIndex];
-    if (!fishData) return;
-
-    window.clearTimeout(this.unlockDismissTimer);
-    window.clearTimeout(this.unlockAutoCloseTimer);
-    const revealRevision = ++this.unlockRevealRevision;
-    ui.fishUnlockModal.hidden = true;
-    await prepareUnlockImage(FRUITS[levelIndex].texturePath);
-    if (revealRevision !== this.unlockRevealRevision) return;
+    if (!fishData || this.gameEnded || this.isPaused || this.nativeInBackground) return;
+    this.cancelCurrentFruitDrag();
+    this.unlockStartedAt = this.time.now;
+    this.matter.world.pause();
+    this.time.paused = true;
+    this.setSharkPaused(true);
+    this.playSound('unlock');
     this.configureAtlasImage(
       ui.fishUnlockImage,
       FRUITS[levelIndex].texturePath,
@@ -1482,15 +1510,26 @@ class FruitScene extends Phaser.Scene {
       characterName(fishData),
     );
     ui.fishUnlockName.textContent = characterName(fishData);
-    ui.fishUnlockDescription.textContent = characterDescription(fishData);
+    ui.fishUnlockLevel.textContent = t('atlas.level', { level: fishData.level });
     ui.fishUnlockModal.dataset.level = String(levelIndex);
-    ui.fishUnlockModal.classList.remove('can-dismiss');
-    // Изображение и текст готовятся в скрытой переиспользуемой карточке.
-    // Отделяем её композицию от merge/VFX; layout не измеряем после CSS-записей.
-    if (ui.fishUnlockImage.decode) await ui.fishUnlockImage.decode().catch(() => {});
-    await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
-    if (revealRevision !== this.unlockRevealRevision || this.gameEnded || this.nativeInBackground) return;
+    ui.fishUnlockModal.classList.toggle('is-final', levelIndex === maxLevelIndex());
+    const sparks = ui.fishUnlockModal.querySelector('.unlock-sparks');
+    if (!sparks.childElementCount) {
+      for (let i = 0; i < 18; i++) {
+        const spark = document.createElement('i');
+        const angle = i * Math.PI / 9;
+        const radius = i % 2 ? 43 : 48;
+        spark.style.left = (48 + Math.cos(angle) * radius) + '%';
+        spark.style.top = (48 + Math.sin(angle) * radius) + '%';
+        spark.style.animationDelay = -(i * 371 % 1900) + 'ms';
+        sparks.append(spark);
+      }
+    }
+    ui.gameWrap.classList.add('is-revealing');
     ui.fishUnlockModal.hidden = false;
+    menuWorldPreviews.showAtlas(ui.unlockPortrait, this.world, [
+      { image: ui.fishUnlockImage, imageWrap: ui.unlockPortrait },
+    ], levelIndex);
     this.unlockCanDismissAt = performance.now() + ATLAS_CONFIG.unlockDismissDelay;
     this.unlockDismissTimer = window.setTimeout(() => {
       ui.fishUnlockModal.classList.add('can-dismiss');
@@ -1502,13 +1541,23 @@ class FruitScene extends Phaser.Scene {
   }
 
   closeFishUnlock(force = false) {
-    if (force) this.unlockRevealRevision += 1;
     if (ui.fishUnlockModal.hidden) return;
     if (!force && performance.now() < this.unlockCanDismissAt) return;
     window.clearTimeout(this.unlockDismissTimer);
     window.clearTimeout(this.unlockAutoCloseTimer);
+    ui.gameWrap.classList.remove('is-revealing');
     ui.fishUnlockModal.hidden = true;
     ui.fishUnlockModal.classList.remove('can-dismiss');
+    menuWorldPreviews.hide();
+    menuWorldPreviews.mount(ui.mainMenu.querySelector('.main-menu-card'));
+    const elapsed = this.time.now - this.unlockStartedAt;
+    this.unlockStartedAt = null;
+    this.dangerSince.forEach((start, id) => this.dangerSince.set(id, start + elapsed));
+    if (!this.isPaused && !this.gameEnded && !this.nativeInBackground && !this.isMainMenuOpen) {
+      this.time.paused = false;
+      this.matter.world.resume();
+      this.setSharkPaused(false);
+    }
     const nextCharacter = FRUITS[Number(ui.fishUnlockModal.dataset.level) + 1];
     if (nextCharacter) void prepareUnlockImage(nextCharacter.texturePath);
   }
@@ -1611,7 +1660,7 @@ class FruitScene extends Phaser.Scene {
 
     // Готовое изображение дна: масштабируется по ширине без искажения
     // и остаётся чисто декоративным (без физического тела Matter.js).
-    if (this.textures.exists(backgrounds.seabedKey)) {
+    if (this.world.id === 'jellyfish' && this.textures.exists(backgrounds.seabedKey)) {
       this.seabed = this.add
         .image(GAME_WIDTH / 2, gameHeight, backgrounds.seabedKey)
         .setOrigin(BACKDROP_CONFIG.seabedOriginX, BACKDROP_CONFIG.seabedOriginY)
@@ -2344,6 +2393,9 @@ class FruitScene extends Phaser.Scene {
 
   setWorldCharacterAnimationsPaused(value) {
     this.waterSurface?.setPaused(value);
+    this.mergeTweens.forEach(tween => value ? tween.pause() : tween.resume());
+    if (value && this.scorePulse?.playState === 'running') this.scorePulse.pause();
+    if (!value && this.scorePulse?.playState === 'paused') this.scorePulse.play();
     const characters = new Set(this.fruits.values());
     if (this.currentFruit) characters.add(this.currentFruit);
     characters.forEach((fruit) => {
@@ -2363,6 +2415,7 @@ class FruitScene extends Phaser.Scene {
 
   activateFruitPhysics(fruit) {
     const config = FRUITS[fruit.level];
+    this.roundLevel = Math.max(this.roundLevel, config.level);
     const collider = this.add.circle(
       fruit.visual.x,
       fruit.visual.y,
@@ -2568,13 +2621,13 @@ class FruitScene extends Phaser.Scene {
     const gainedPoints = isMaxLevelMerge
       ? this.world.maxLevelMergeScore
       : FRUITS[first.level + 1].points;
-    const effectColor = FRUITS[effectLevel].color;
-    const effectRadius = FRUITS[effectLevel].radius;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const center = reducedMotion ? null : { x, y };
 
     this.playSound(isMaxLevelMerge ? 'maxMerge' : 'merge');
 
-    this.removeFruit(first);
-    this.removeFruit(second);
+    this.removeFruit(first, center);
+    this.removeFruit(second, center);
 
     this.score += gainedPoints;
     ui.score.textContent = formatNumber(this.score);
@@ -2589,7 +2642,16 @@ class FruitScene extends Phaser.Scene {
       this.recordSoundPlayed = true;
       this.playSound('record');
     }
-    this.addMergeEffects(x, y, effectColor, gainedPoints, effectRadius);
+    if (!reducedMotion) {
+      this.scorePulse?.cancel();
+      this.scorePulse = ui.score.animate?.([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.13)', offset: 0.35 },
+        { transform: 'scale(1)' },
+      ], { duration: 280, easing: 'ease-out' });
+      this.addMergeEffects(x, y, effectLevel, isMaxLevelMerge);
+    }
+    this.showMergePoints(x, y, gainedPoints, FRUITS[effectLevel].radius, isMaxLevelMerge, reducedMotion);
 
     // Две рыбы максимального уровня поглощаются без создания несуществующего следующего уровня.
     if (isMaxLevelMerge) return;
@@ -2602,75 +2664,105 @@ class FruitScene extends Phaser.Scene {
     );
 
     // Bounce применяется только к визуалу, круглый физический коллайдер не масштабируется.
-    [merged.visual, merged.shine, merged.label].filter(Boolean).forEach((target) => {
-      const targetScale = target === merged.visual ? merged.baseVisualScale : 1;
-      target.setScale(targetScale * EFFECTS_CONFIG.mergeBounceStartScale);
-      this.tweens.add({
-        targets: target,
-        scale: targetScale,
-        duration: EFFECTS_CONFIG.mergeBounceDuration,
-        ease: 'Back.Out',
-      });
-    });
-    this.animateMergedWorldGlow(merged);
+    if (!reducedMotion) {
+      for (const target of [merged.visual, merged.shine, merged.label].filter(Boolean)) {
+        const targetScale = target === merged.visual ? merged.baseVisualScale : 1;
+        target.setScale(targetScale * EFFECTS_CONFIG.mergeBounceStartScale);
+        this.mergeTween({
+          targets: target,
+          scale: targetScale,
+          delay: 60,
+          duration: EFFECTS_CONFIG.mergeBounceDuration,
+          ease: 'Back.Out',
+        });
+      }
+      this.animateMergedWorldGlow(merged);
+      if (merged.characterRig) {
+        merged.characterRig.celebrateAt = this.time.now + (this.world.glow?.mergedGlowSettleDuration ?? 180);
+      }
+    }
 
     this.unlockLevel(newLevel);
   }
 
   // ======================== Эффекты ========================
 
-  addMergeEffects(x, y, color, points, effectRadius) {
-    const glowConfig = this.world.glow;
-    const ringColor = glowConfig ? color : EFFECTS_CONFIG.ringColor;
-    const ringAlpha = glowConfig?.mergeBaseRingAlpha ?? EFFECTS_CONFIG.ringAlpha;
-    const bubbleCount = glowConfig?.mergeBubbleCount ?? EFFECTS_CONFIG.mergeBubbleCount;
-
-    this.addWorldMergeFlash(x, y, color, effectRadius);
-    const ring = this.add.circle(x, y, EFFECTS_CONFIG.ringRadius, 0xffffff, 0)
-      .setStrokeStyle(EFFECTS_CONFIG.ringStrokeWidth, ringColor, ringAlpha)
-      .setDepth(EFFECTS_CONFIG.ringDepth);
-    this.tweens.add({
-      targets: ring,
-      scale: EFFECTS_CONFIG.ringEndScale,
-      alpha: 0,
-      duration: EFFECTS_CONFIG.ringDuration,
-      ease: 'Cubic.Out',
-      onComplete: () => ring.destroy(),
+  mergeTween(config) {
+    const forget = tween => this.mergeTweens.delete(tween);
+    const tween = this.tweens.add({
+      ...config,
+      onStop: forget,
+      onComplete: finished => {
+        forget(finished);
+        config.onComplete?.();
+      },
     });
+    this.mergeTweens.add(tween);
+  }
 
-    for (let index = 0; index < bubbleCount; index += 1) {
-      const angle = (NUMBER_FORMAT_CONFIG.fullCircle * index) / bubbleCount;
-      const bubble = this.add.circle(
-        x,
-        y,
-        Phaser.Math.Between(EFFECTS_CONFIG.mergeBubbleMinRadius, EFFECTS_CONFIG.mergeBubbleMaxRadius),
-        index % 2 ? 0xffffff : color,
-        EFFECTS_CONFIG.mergeBubbleAlpha,
-      ).setDepth(EFFECTS_CONFIG.mergeBubbleDepth);
-      this.tweens.add({
+  addMergeEffects(x, y, level, finale) {
+    const { radius, color } = FRUITS[level];
+    const accent = this.world.id === 'fugu' ? 0xffcc53 : this.world.id === 'turtle' ? 0x53ffb4 : color;
+    const glowConfig = this.world.glow;
+    const count = (glowConfig?.mergeBubbleCount ?? EFFECTS_CONFIG.mergeBubbleCount)
+      + Math.floor(level / 2) + (finale ? 6 : 0);
+
+    this.addWorldMergeFlash(x, y, accent, radius);
+    const reach = radius + (finale ? 94 : 44);
+    const wave = (tint, delay, size) => {
+      const ring = this.add.circle(x, y, size, 0xffffff, 0)
+        .setStrokeStyle(EFFECTS_CONFIG.ringStrokeWidth, tint, glowConfig?.mergeBaseRingAlpha ?? EFFECTS_CONFIG.ringAlpha)
+        .setDepth(EFFECTS_CONFIG.ringDepth).setScale(0.18).setAlpha(0);
+      this.mergeTween({
+        targets: ring,
+        scale: 1,
+        alpha: { from: 1, to: 0, ease: 'Quad.In' },
+        delay,
+        duration: EFFECTS_CONFIG.ringDuration + (finale ? 250 : 0),
+        ease: 'Cubic.Out',
+        onComplete: () => ring.destroy(),
+      });
+    };
+    wave(accent, 55, reach);
+    if (finale) wave(0xe4ffff, 190, reach * 0.78);
+
+    for (let index = 0; index < count; index += 1) {
+      const angle = NUMBER_FORMAT_CONFIG.fullCircle * index / count + Phaser.Math.FloatBetween(-0.15, 0.15);
+      const distance = radius + Phaser.Math.Between(
+        EFFECTS_CONFIG.mergeBubbleMinDistance,
+        EFFECTS_CONFIG.mergeBubbleMaxDistance,
+      ) * (finale ? 1.8 : 1);
+      const size = Phaser.Math.Between(EFFECTS_CONFIG.mergeBubbleMinRadius, EFFECTS_CONFIG.mergeBubbleMaxRadius);
+      const spark = index % 2 === 0;
+      const bubble = !spark
+        ? this.add.circle(x, y, size, 0xdffaff, 0.16).setStrokeStyle(1.4, 0xe2fcff, 0.9)
+        : this.world.id === 'turtle'
+          ? this.add.star(x, y, 4, size * 0.52, size * 1.4, accent).setAngle(45)
+          : this.add.star(x, y, 4, size * 0.42, size * 1.7, accent);
+      bubble.setDepth(EFFECTS_CONFIG.mergeBubbleDepth).setAlpha(0);
+      this.mergeTween({
         targets: bubble,
-        x: x + Math.cos(angle) * Phaser.Math.Between(
-          EFFECTS_CONFIG.mergeBubbleMinDistance,
-          EFFECTS_CONFIG.mergeBubbleMaxDistance,
-        ),
-        y: y + Math.sin(angle) * Phaser.Math.Between(
-          EFFECTS_CONFIG.mergeBubbleMinDistance,
-          EFFECTS_CONFIG.mergeBubbleMaxDistance,
-        ) - EFFECTS_CONFIG.mergeBubbleRiseOffset,
-        alpha: 0,
-        scale: EFFECTS_CONFIG.mergeBubbleEndScale,
-        duration: Phaser.Math.Between(
-          EFFECTS_CONFIG.mergeBubbleMinDuration,
-          EFFECTS_CONFIG.mergeBubbleMaxDuration,
-        ),
+        x: x + Math.cos(angle) * distance,
+        y: y + Math.sin(angle) * distance - EFFECTS_CONFIG.mergeBubbleRiseOffset * (spark ? 1 : 3),
+        alpha: { from: 1, to: 0, ease: 'Quad.In' },
+        scale: { to: EFFECTS_CONFIG.mergeBubbleEndScale, ease: 'Quad.In' },
+        delay: 55,
+        duration: Phaser.Math.Between(EFFECTS_CONFIG.mergeBubbleMinDuration, EFFECTS_CONFIG.mergeBubbleMaxDuration)
+          + (spark ? 60 : 190) + (finale ? 200 : 0),
         ease: 'Cubic.Out',
         onComplete: () => bubble.destroy(),
       });
     }
+  }
 
-    const pointsText = this.add.text(x, y - EFFECTS_CONFIG.pointsOffsetY, '+' + formatNumber(points), {
+  showMergePoints(x, y, points, radius, finale, reducedMotion) {
+    const minY = SURFACE_Y + 32;
+    const startY = Math.max(minY + 28, y - radius - EFFECTS_CONFIG.pointsOffsetY);
+    const pointsText = this.add.text(x, startY, '+' + formatNumber(points), {
       fontFamily: 'Nunito, sans-serif',
-      fontSize: `${EFFECTS_CONFIG.pointsFontSize}px`,
+      fontSize: (finale ? 36 : EFFECTS_CONFIG.pointsFontSize) + 'px',
+      stroke: '#063364',
+      strokeThickness: 4,
       fontStyle: '900',
       color: '#ffffff',
       shadow: {
@@ -2681,11 +2773,13 @@ class FruitScene extends Phaser.Scene {
         fill: true,
       },
     }).setOrigin(NUMBER_FORMAT_CONFIG.normalizedCenter).setDepth(EFFECTS_CONFIG.pointsDepth);
-    this.tweens.add({
+    const inset = pointsText.width / 2 + 8;
+    pointsText.x = Phaser.Math.Clamp(x, inset, GAME_WIDTH - inset);
+    this.mergeTween({
       targets: pointsText,
-      y: y - EFFECTS_CONFIG.pointsEndOffsetY,
-      alpha: 0,
-      duration: EFFECTS_CONFIG.pointsDuration,
+      y: reducedMotion ? startY : Math.max(minY, y - radius - EFFECTS_CONFIG.pointsEndOffsetY),
+      alpha: { to: 0, ease: 'Cubic.In' },
+      duration: EFFECTS_CONFIG.pointsDuration + (finale ? 240 : 0),
       ease: 'Cubic.Out',
       onComplete: () => pointsText.destroy(),
     });
@@ -2693,26 +2787,25 @@ class FruitScene extends Phaser.Scene {
 
   addWorldMergeFlash(x, y, color, effectRadius) {
     const glowConfig = this.world.glow;
-    if (!glowConfig) return;
-
     // Световое ядро не использует текстурный quad, поэтому не даёт прямоугольного артефакта.
     const core = this.add.circle(
       x,
       y,
-      effectRadius * glowConfig.mergeCoreRadiusRatio,
+      effectRadius * (glowConfig?.mergeCoreRadiusRatio ?? 0.28),
       color,
-      glowConfig.mergeCoreAlpha,
+      glowConfig?.mergeCoreAlpha ?? 0.48,
     ).setDepth(EFFECTS_CONFIG.ringDepth)
       .setBlendMode(Phaser.BlendModes.ADD);
-    this.tweens.add({
+    this.mergeTween({
       targets: core,
-      scale: glowConfig.mergeCoreEndScale,
+      scale: glowConfig?.mergeCoreEndScale ?? 3.8,
       alpha: 0,
-      duration: glowConfig.mergeCoreDuration,
+      duration: glowConfig?.mergeCoreDuration ?? 220,
       ease: 'Sine.Out',
       onComplete: () => core.destroy(),
     });
 
+    if (!glowConfig) return;
     for (let index = 0; index < glowConfig.mergeParticleCount; index += 1) {
       const baseAngle = (NUMBER_FORMAT_CONFIG.fullCircle * index) / glowConfig.mergeParticleCount;
       const angle = baseAngle + Phaser.Math.FloatBetween(
@@ -2735,7 +2828,7 @@ class FruitScene extends Phaser.Scene {
       )
         .setDepth(EFFECTS_CONFIG.mergeBubbleDepth)
         .setBlendMode(Phaser.BlendModes.ADD);
-      this.tweens.add({
+      this.mergeTween({
         targets: particle,
         x: x + Math.cos(angle) * distance,
         y: y + Math.sin(angle) * distance - EFFECTS_CONFIG.mergeBubbleRiseOffset,
@@ -2820,7 +2913,6 @@ class FruitScene extends Phaser.Scene {
       this.collectionUnlockedLevels.add(levelIndex);
       saveCollectionLevels(this.collectionUnlockedLevels);
     }
-    this.playSound('unlock');
     const slot = ui.progressSlots[levelIndex];
     this.renderProgressSlot(levelIndex, true);
 
@@ -2842,7 +2934,7 @@ class FruitScene extends Phaser.Scene {
 
   // ======================== Физика и игровой цикл ========================
 
-  removeFruit(fruit) {
+  removeFruit(fruit, center = null) {
     if (!fruit?.physics?.body || fruit.removed) return;
     fruit.removed = true;
     this.disposeWorldCharacterEffects(fruit);
@@ -2850,10 +2942,28 @@ class FruitScene extends Phaser.Scene {
     this.fruits.delete(bodyId);
     this.dangerSince.delete(bodyId);
     this.touchingSurface.delete(bodyId);
+    fruit.physics.destroy();
+    // A chain can consume a character while its entrance is still playing.
+    for (const tween of this.mergeTweens) {
+      const target = tween.targets[0];
+      if (target === fruit.visual || target === fruit.shine || target === fruit.label) tween.stop();
+    }
     fruit.label?.destroy();
     fruit.shine?.destroy();
-    fruit.visual.destroy();
-    fruit.physics.destroy();
+    const visual = fruit.visual;
+    if (!center) {
+      visual.destroy();
+      return;
+    }
+    this.mergeTween({
+      targets: visual,
+      x: center.x, y: center.y,
+      scale: visual.scaleX * 0.28,
+      alpha: 0,
+      duration: EFFECTS_CONFIG.mergeCollapseDuration,
+      ease: 'Sine.In',
+      onComplete: () => visual.destroy(),
+    });
   }
 
   // Удаляем таймеры и glow одного персонажа при merge или уничтожении.
@@ -2911,11 +3021,12 @@ class FruitScene extends Phaser.Scene {
   }
 
   update(time) {
-    if (this.gameEnded || this.isPaused) return;
+    if (this.gameEnded || this.isPaused || this.unlockStartedAt !== null) return;
 
     // Одно объединение за кадр предотвращает каскадное изменение Matter-тел.
     const pendingMerge = this.pendingMerges.shift();
     if (pendingMerge) this.mergeFruits(pendingMerge[0], pendingMerge[1]);
+    if (this.unlockStartedAt !== null) return;
 
     let danger = false;
     let qaMaxSpeed = 0;
@@ -3075,8 +3186,9 @@ class FruitScene extends Phaser.Scene {
     if (this.gameEnded || this.isPaused === value) return;
     if (value) this.cancelCurrentFruitDrag();
     this.isPaused = value;
+    if (value) this.closeFishUnlock(true);
     ui.gameWrap.classList.toggle('is-game-paused', value);
-    ui.pauseModal.hidden = !value;
+    setPauseVisible(value);
     ui.pauseButton.setAttribute('aria-label', t(value ? 'a11y.resumeGame' : 'a11y.pause'));
     ui.pauseButton.classList.remove('is-bouncing');
     void ui.pauseButton.offsetWidth;
@@ -3118,15 +3230,44 @@ class FruitScene extends Phaser.Scene {
     this.matter.world.pause();
     this.setWorldCharacterAnimationsPaused(true);
 
-    const isNewRecord = this.score > this.bestScore;
-    if (isNewRecord) {
+    const isNewRecord = this.score > this.roundBestAtStart;
+    if (this.score > this.bestScore) {
       this.bestScore = this.score;
       saveBestScore(this.bestScore);
     }
-    ui.finalScore.textContent = formatNumber(this.score);
+    ui.roundLevel.textContent = this.roundLevel + ' / ' + FRUITS.length;
     ui.bestScore.textContent = formatNumber(this.bestScore);
-    ui.newRecordBadge.hidden = !isNewRecord;
+    ui.gameOver.classList.toggle('is-record', isNewRecord);
+    ui.resultsTitle.dataset.i18n = isNewRecord ? 'gameOver.newRecord' : 'gameOver.title';
+    ui.resultsTitle.textContent = t(ui.resultsTitle.dataset.i18n);
     ui.gameOver.hidden = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !this.score) {
+      ui.finalScore.textContent = formatNumber(this.score);
+      return;
+    }
+    const start = performance.now();
+    const duration = Math.min(1150, 360 + Math.sqrt(this.score) * 8);
+    ui.finalScore.textContent = '0';
+    const count = now => {
+      if (ui.gameOver.hidden) return;
+      const progress = Phaser.Math.Clamp((now - start) / duration, 0, 1);
+      const points = Math.floor(this.score * (1 - (1 - progress) ** 3));
+      ui.finalScore.textContent = formatNumber(points);
+      if (progress < 1) this.resultFrame = window.requestAnimationFrame(count);
+    };
+    this.resultFrame = window.requestAnimationFrame(count);
+
+    if (isNewRecord) {
+      for (let i = 0; i < 22; i++) {
+        const bubble = document.createElement('i');
+        bubble.style.left = (i * 37 % 98) + '%';
+        bubble.style.width = (9 + i * 13 % 25) + 'px';
+        bubble.style.animationDelay = (i * 61) + 'ms';
+        bubble.addEventListener('animationend', () => bubble.remove(), { once: true });
+        ui.recordBubbles.append(bubble);
+      }
+    }
   }
 
   // ======================== Локализация интерфейса ========================
@@ -3166,7 +3307,7 @@ class FruitScene extends Phaser.Scene {
     const unlockCharacter = FRUITS[unlockLevel];
     if (!ui.fishUnlockModal.hidden && unlockCharacter) {
       ui.fishUnlockName.textContent = characterName(unlockCharacter);
-      ui.fishUnlockDescription.textContent = characterDescription(unlockCharacter);
+      ui.fishUnlockLevel.textContent = t('atlas.level', { level: unlockCharacter.level });
       ui.fishUnlockImage.alt = characterName(unlockCharacter);
     }
 
@@ -3186,13 +3327,12 @@ class FruitScene extends Phaser.Scene {
     ui.controlHint.setAttribute('aria-hidden', String(hasCompletedFirstDrop));
     ui.warning.classList.remove('is-visible');
     ui.gameWrap.classList.remove('is-danger');
-    ui.pauseModal.hidden = true;
+    setPauseVisible(false);
     ui.worldsModal.hidden = true;
     ui.gameOver.hidden = true;
     ui.settingsModal.hidden = true;
-    ui.languageModal.hidden = true;
+    closeLanguageModal();
     closePrivacyModal();
-    ui.newRecordBadge.hidden = true;
     ui.atlasModal.hidden = true;
     ui.gameWrap.classList.remove('is-atlas-open');
     ui.fishDetailModal.hidden = true;
@@ -3284,7 +3424,7 @@ function restartGame() {
   startSceneWithoutMainMenu = true;
   scene.time.paused = false;
   scene.matter.world.resume();
-  ui.pauseModal.hidden = true;
+  setPauseVisible(false);
   ui.settingsModal.hidden = true;
   ui.gameOver.hidden = true;
   scene.scene.restart();
@@ -3357,14 +3497,8 @@ function renderLanguageOptions() {
     button.dataset.locale = locale;
     button.setAttribute('aria-pressed', String(isSelected));
 
-    const name = document.createElement('span');
-    name.textContent = label;
-    const mark = document.createElement('span');
-    mark.className = 'language-option-mark';
-    mark.textContent = isSelected ? '✓' : '';
-    mark.setAttribute('aria-hidden', 'true');
-
-    button.append(name, mark);
+    button.textContent = label;
+    button.lang = locale;
     button.addEventListener('click', () => {
       if (locale === getLocale()) return;
       activeScene().playSound('button');
@@ -3377,11 +3511,25 @@ function renderLanguageOptions() {
 function openLanguageModal() {
   activeScene().playSound('button');
   renderLanguageOptions();
+  ui.settingsModal.classList.add('language-covered');
   ui.languageModal.hidden = false;
 }
 
 function closeLanguageModal() {
   ui.languageModal.hidden = true;
+  ui.settingsModal.classList.remove('language-covered');
+}
+
+function setPauseVisible(visible) {
+  ui.pauseModal.hidden = !visible;
+  const portrait = document.querySelector('#pause-portrait');
+  if (visible) {
+    menuWorldPreviews.mount(portrait, activeWorld);
+    menuWorldPreviews.show();
+  } else if (portrait.querySelector('#menu-world-previews')) {
+    menuWorldPreviews.hide();
+    menuWorldPreviews.mount(ui.mainMenu.querySelector('.main-menu-card'));
+  }
 }
 
 function openWorldsModal() {
@@ -3402,6 +3550,10 @@ function closeWorldsModal() {
   ui.worldsModal.hidden = true;
   ui.gameWrap.classList.remove('is-worlds-open');
   ui.settingsButton.before(document.querySelector('#home-worlds'));
+  if (!ui.pauseModal.hidden && ui.worldLoading.hidden) {
+    setPauseVisible(true);
+    return;
+  }
   menuWorldPreviews.mount(ui.mainMenu.querySelector('.main-menu-card'));
   if (ui.mainMenu.hidden) menuWorldPreviews.hide();
   else menuWorldPreviews.show();
@@ -3437,7 +3589,7 @@ function closeSettingsModal() {
   closeLanguageModal();
   ui.settingsModal.hidden = true;
   ui.gameWrap.classList.remove('is-settings-open');
-  if (!ui.mainMenu.hidden) menuWorldPreviews.show();
+  if (!ui.mainMenu.hidden || !ui.pauseModal.hidden) menuWorldPreviews.show();
 }
 
 function returnToMainMenu() {
@@ -3446,7 +3598,7 @@ function returnToMainMenu() {
   pausedRenderer.requestRender();
   forceMainMenuAfterRestart = true;
   startSceneWithoutMainMenu = false;
-  ui.pauseModal.hidden = true;
+  setPauseVisible(false);
   ui.settingsModal.hidden = true;
   ui.gameOver.hidden = true;
   scene.time.paused = false;
@@ -3485,7 +3637,7 @@ function selectWorld(worldId, startImmediately = false) {
   rebuildProgressionSlots();
   ui.progressSlots = [...progressionElement.querySelectorAll('.progress-slot')];
   closeWorldsModal();
-  ui.pauseModal.hidden = true;
+  setPauseVisible(false);
   ui.gameOver.hidden = true;
   scene.time.paused = false;
   scene.matter.world.resume();
@@ -3556,7 +3708,7 @@ ui.progression.addEventListener('click', (event) => {
 });
 ui.atlasCloseButton.addEventListener('click', () => activeScene().closeAtlas());
 ui.atlasWorldTabs.addEventListener('click', (event) => {
-  const tab = event.target.closest('[data-world]');
+  const tab = event.target.closest('[data-step]');
   if (!tab || !WORLDS[tab.dataset.world]) return;
   const scene = activeScene();
   scene.playSound('button');
@@ -3572,6 +3724,44 @@ ui.atlasModal.addEventListener('click', (event) => {
   if (event.target === ui.atlasModal) activeScene().closeAtlas();
 });
 ui.fishDetailCloseButton.addEventListener('click', () => activeScene().closeFishDetail());
+document.querySelector('#detail-dismiss').addEventListener('click', () => activeScene().closeFishDetail());
+function turnPortrait(arrow) {
+  if (arrow.hidden) return;
+  activeScene().openFishDetail(Number(arrow.dataset.index));
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 6; i++) {
+    const bubble = document.createElement('i');
+    bubble.className = 'portrait-bubble';
+    bubble.style.left = (15 + i * 14) + '%';
+    ui.detailStage.append(bubble);
+    bubble.animate([
+      { transform: 'translateY(0) scale(.5)', opacity: 0 },
+      { opacity: .8, offset: .25 },
+      { transform: 'translateY(-120px) scale(1.2)', opacity: 0 },
+    ], { duration: 650, delay: i * 38, fill: 'both' }).onfinish = () => bubble.remove();
+  }
+}
+ui.detailArrows.forEach(arrow => arrow.addEventListener('click', () => turnPortrait(arrow)));
+let detailGesture = null;
+ui.detailStage.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.target.closest('button')) return;
+  ui.detailStage.setPointerCapture(event.pointerId);
+  detailGesture = { x: event.clientX, y: event.clientY, id: event.pointerId };
+});
+ui.detailStage.addEventListener('pointermove', event => {
+  const rect = ui.detailStage.getBoundingClientRect();
+  menuWorldPreviews.reactToPointer(Phaser.Math.Clamp((event.clientX - rect.left) / rect.width * 4 - 2, -2, 2));
+});
+ui.detailStage.addEventListener('pointerleave', () => menuWorldPreviews.reactToPointer(0));
+ui.detailStage.addEventListener('pointercancel', () => { detailGesture = null; });
+ui.detailStage.addEventListener('pointerup', event => {
+  if (event.pointerId !== detailGesture?.id) return;
+  const dx = event.clientX - detailGesture.x;
+  const dy = event.clientY - detailGesture.y;
+  detailGesture = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) turnPortrait(ui.detailArrows[dx < 0 ? 1 : 0]);
+  else if (Math.hypot(dx, dy) < 12) menuWorldPreviews.reactToPointer(0, true);
+});
 ui.fishDetailModal.addEventListener('click', (event) => {
   if (event.target === ui.fishDetailModal) activeScene().closeFishDetail();
 });

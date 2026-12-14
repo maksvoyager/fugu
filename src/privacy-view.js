@@ -47,7 +47,7 @@ export function createPrivacyView({ content, getLocale, translate, fetchPolicy =
         const fragment = document.createDocumentFragment();
         // Импортируем только текстовые блоки, без script/style/iframe и внешних ресурсов.
         for (const block of article.children) {
-          if (!['H1', 'H2', 'P'].includes(block.tagName)) continue;
+          if (!['H2', 'P'].includes(block.tagName)) continue;
           const copy = document.createElement(block.tagName.toLowerCase());
           if (block.classList.contains('meta')) copy.className = 'meta';
           for (const node of block.childNodes) {
