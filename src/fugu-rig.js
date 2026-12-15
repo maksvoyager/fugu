@@ -1,4 +1,4 @@
-import { createCharacterMesh, meshGrid, ellipseWeight, smoothWeight, updateEyeClosures } from './character-mesh.js';
+import { createCharacterMesh, shouldSampleRig, meshGrid, ellipseWeight, smoothWeight, updateEyeClosures } from './character-mesh.js';
 
 const TAU = Math.PI * 2;
 const eye = (x, y, options = {}) => Object.freeze({
@@ -73,8 +73,7 @@ export function createFuguRig(scene, x, y, config, depth) {
 
 export function updateFuguRig(rig, phase, now) {
   const motion = rig.profile;
-  if (now - rig.lastSample < motion.sampleInterval && now >= rig.lastSample) return;
-  rig.lastSample = now;
+  if (!shouldSampleRig(rig, now)) return;
   const p = (phase + rig.phaseOffset) % 1, t = p * TAU;
   const elapsed = now - rig.releaseAt;
   const kick = elapsed >= 0 ? Math.max(0, 1 - elapsed / motion.releaseDuration) ** 2 : 0;

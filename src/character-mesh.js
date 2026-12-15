@@ -1,5 +1,14 @@
 // Shared, texture-preserving 2D mesh setup. Motion modules only update vertices;
 // the scene owns the same idle/float tweens, pause handling and destruction path.
+// Carry fractional frame time forward so 33 ms frames don't miss a 30 Hz update.
+export function shouldSampleRig(rig, now) {
+  const interval = rig.sampleInterval ?? rig.profile.sampleInterval;
+  const elapsed = now - rig.lastSample;
+  if (elapsed >= -1 && elapsed < interval - 1) return false;
+  rig.lastSample = elapsed >= 0 && elapsed < interval * 2 ? rig.lastSample + interval : now;
+  return true;
+}
+
 export function meshGrid(xs, ys) {
   const xy = [], uv = [], indices = [];
   for (const v of ys) for (const u of xs) { xy.push(u, v); uv.push(u, v); }
@@ -22,7 +31,6 @@ export function createCharacterMesh(scene, x, y, config, depth, geometry) {
   mesh.hideCCW = false;
   mesh.ignoreDirtyCache = true;
   mesh.addVertices(xy, geometry.uv, geometry.indices);
-  mesh.texture.setFilter(0); // Phaser.Textures.FilterMode.LINEAR.
   const idleVisual = scene.add.container(0, 0, [mesh]);
   const visual = scene.add.container(x, y, [idleVisual]).setDepth(depth);
   const baseVisualScale = (config.radius * 2) / config.bodyRatio / width;

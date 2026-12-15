@@ -1,6 +1,6 @@
 // A small 2D deformation rig over the original texture. Only visual vertices move;
 // the Matter circle, texture, progression icons and Atlas artwork stay independent.
-import { createCharacterMesh, meshGrid, ellipseWeight as region, smoothWeight as smooth, characterBlink, updateEyeClosures } from './character-mesh.js';
+import { createCharacterMesh, shouldSampleRig, meshGrid, ellipseWeight as region, smoothWeight as smooth, characterBlink, updateEyeClosures } from './character-mesh.js';
 export const TURTLE_MOTION = Object.freeze({
   cycleDuration: 5600,
   sampleInterval: 1000 / 30,
@@ -102,8 +102,7 @@ export function createTurtleRig(scene, x, y, config, depth) {
 
 export function updateTurtleRig(rig, phase, now) {
   const motion = rig.profile;
-  if (now - rig.lastSample < motion.sampleInterval && now >= rig.lastSample) return;
-  rig.lastSample = now;
+  if (!shouldSampleRig(rig, now)) return;
   const t = ((phase + rig.phaseOffset) % 1) * TAU;
   const elapsed = now - rig.releaseAt;
   const kick = elapsed >= 0 ? (1 - clamp(elapsed / motion.releaseDuration)) ** 2 : 0;

@@ -431,6 +431,12 @@ function calculateGameHeight() {
 }
 
 let gameHeight = calculateGameHeight();
+// Keep physics in logical units and limit the drawing buffer to two megapixels.
+function drawingWidth(logicalHeight) {
+  const density = Math.min(window.devicePixelRatio || 1, SCENE_CONFIG.maximumRenderResolution);
+  const limit = Math.floor(Math.sqrt(2000000 * GAME_WIDTH / logicalHeight));
+  return Math.max(GAME_WIDTH, Math.min(limit, Math.round(ui.gameWrap.clientWidth * density)));
+}
 const spawnY = () => gameHeight - SCENE_CONFIG.spawnBottomOffset;
 
 const progressionElement = document.querySelector('#progression');
@@ -789,11 +795,20 @@ class FruitScene extends Phaser.Scene {
     this.matter.world.resume();
     this.initializeSounds();
     this.installAudioUnlock();
-    Object.values(WORLDS).forEach((world) => world.characters.forEach((config) => {
-      if (this.textures.exists(config.textureKey)) {
-        this.textures.get(config.textureKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
-      }
-    }));
+    // Power-of-two textures allow WebGL to filter small characters with mipmaps.
+    for (const { textureKey } of activeWorld.characters) {
+      if (!this.textures.exists(textureKey)) continue;
+      const source = this.textures.get(textureKey).getSourceImage();
+      if (source.width <= 512 || source.width !== source.height) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 512;
+      const context = canvas.getContext('2d');
+      if (!context) continue;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(source, 0, 0, 512, 512);
+      this.textures.remove(textureKey);
+      this.textures.addImage(textureKey, canvas);
+    }
     if (this.textures.exists(GLOW_SPHERE_TEXTURE_KEY)) {
       this.textures.get(GLOW_SPHERE_TEXTURE_KEY).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
@@ -802,11 +817,11 @@ class FruitScene extends Phaser.Scene {
       FISH_ANIMATION.eyesClosedTextureKey,
     ].forEach((textureKey) => {
       if (this.textures.exists(textureKey)) {
-        this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+        this.textures.get(textureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
       }
     });
     if (this.textures.exists(activeWorld.lockedTextureKey)) {
-      this.textures.get(activeWorld.lockedTextureKey).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      this.textures.get(activeWorld.lockedTextureKey).setFilter(Phaser.Textures.FilterMode.LINEAR);
     } else {
       this.warnProgressAssetOnce(
         activeWorld.lockedTextureKey,
@@ -1640,6 +1655,7 @@ class FruitScene extends Phaser.Scene {
   // ======================== Фон и границы поля ========================
 
   createBackdrop() {
+    this.cameras.main.setOrigin(0, 0).setZoom(renderWidth / GAME_WIDTH);
     this.cameras.main.setBackgroundColor('rgba(0,0,0,0)');
     const graphics = this.add.graphics().setDepth(BACKDROP_CONFIG.backgroundDepth);
 
@@ -1948,6 +1964,7 @@ class FruitScene extends Phaser.Scene {
   }
 
   handleGameResize() {
+    this.cameras.main.setZoom(renderWidth / GAME_WIDTH);
     this.waterSurface?.resize(GAME_WIDTH, SURFACE_Y);
     if (this.seabed?.active) this.seabed.setPosition(GAME_WIDTH / 2, gameHeight);
     if (this.shark?.active) {
@@ -2108,6 +2125,7 @@ class FruitScene extends Phaser.Scene {
         repeat: -1,
         onUpdate: () => {
           const rig = fruit.characterRig;
+          rig.sampleInterval = fruit.isHeld || this.fruits.size <= 14 ? 1000 / 60 : rig.profile.sampleInterval;
           rig.update(rig, fruit.idleState.phase, this.time.now);
           if (rig.kind === 'jellyfish') {
             fruit.idleState.progress = rig.pulse;
@@ -3352,18 +3370,19 @@ const menuWorldPreviews = createMenuWorldPreviews({
   worlds: Object.values(WORLDS),
 });
 
+let renderWidth = drawingWidth(gameHeight);
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game-container',
-  width: GAME_WIDTH,
-  height: gameHeight,
+  width: renderWidth,
+  height: Math.round(gameHeight * renderWidth / GAME_WIDTH),
   transparent: true,
-  resolution: Math.min(window.devicePixelRatio || 1, SCENE_CONFIG.maximumRenderResolution),
   render: {
-    antialias: false,
+    antialias: true,
     antialiasGL: false,
-    pixelArt: true,
-    roundPixels: true,
+    pixelArt: false,
+    roundPixels: false,
+    mipmapFilter: 'LINEAR_MIPMAP_LINEAR',
   },
   physics: {
     default: 'matter',
@@ -3403,9 +3422,11 @@ function resizeGameToViewport() {
   window.cancelAnimationFrame(resizeFrame);
   resizeFrame = window.requestAnimationFrame(() => {
     const nextHeight = calculateGameHeight();
-    if (nextHeight === gameHeight) return;
+    const nextWidth = drawingWidth(nextHeight);
+    if (nextHeight === gameHeight && renderWidth === nextWidth) return;
     gameHeight = nextHeight;
-    game.scale.resize(GAME_WIDTH, gameHeight);
+    renderWidth = nextWidth;
+    game.scale.resize(renderWidth, Math.round(gameHeight * renderWidth / GAME_WIDTH));
     refreshPausedRenderer();
   });
 }

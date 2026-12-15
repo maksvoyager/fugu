@@ -1,6 +1,20 @@
 import assert from 'node:assert/strict';
 import { createFuguRig, updateFuguRig, FUGU_PROFILES } from '../src/fugu-rig.js';
 import { WORLDS } from '../src/worlds.js';
+import { shouldSampleRig } from '../src/character-mesh.js';
+
+// Rounded frame timestamps alternate between 16 and 17 ms on a 60 Hz screen.
+for (const rate of [30, 60]) {
+  const rig = { lastSample: -Infinity, profile: { sampleInterval: 1000 / 30 } };
+  if (rate === 60) rig.sampleInterval = 1000 / rate;
+  for (let frame = 0; frame < 600; frame++) {
+    const now = Math.round(frame * 1000 / 60);
+    assert.equal(shouldSampleRig(rig, now), frame % (60 / rate) === 0);
+    assert.equal(shouldSampleRig(rig, now), false);
+  }
+  assert.equal(shouldSampleRig(rig, 60000), true);
+  assert.equal(shouldSampleRig(rig, 60001), false);
+}
 
 const scene = {
   game: {renderer:{gl:{}}},
